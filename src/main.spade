@@ -1,0 +1,83 @@
+//! The one-instruction CPU: mem[b] -= mem[a]; if the result is <= 0 (signed), jump to c.
+//!
+//! Words and addresses are 16 bits. The memory is outside, with a single port and registered
+//! reads: the word at `addr` arrives in `rdata` on the next cycle.
+//!
+//! Each instruction takes 6 cycles, one memory access each:
+//!
+//!   state   rdata    access
+//!   GotA    a        read mem[a]
+//!   ReadB            read b
+//!   GotB    b        read mem[b]
+//!   Write   mem[b]   write mem[b] - mem[a]
+//!   ReadC            read c
+//!   GotC    c        read a of the next instruction
+
+enum State {
+    Start,
+    GotA,
+    ReadB,
+    GotB,
+    Write,
+    ReadC,
+    GotC,
+}
+
+#[no_mangle(all)]
+entity subleq(
+    clk: clock,
+    rst: bool,
+    rdata: uint<16>,
+    addr: inv uint<16>,
+    wdata: inv uint<16>,
+    we: inv bool,
+) {
+    reg(clk) state reset(rst: State::Start) = match state {
+        State::Start => State::GotA,
+        State::GotA => State::ReadB,
+        State::ReadB => State::GotB,
+        State::GotB => State::Write,
+        State::Write => State::ReadC,
+        State::ReadC => State::GotC,
+        State::GotC => State::GotA,
+    };
+
+    // mem[a], and the address b
+    reg(clk) operand: uint<16> = match state {
+        State::ReadB => rdata,
+        _ => operand,
+    };
+    reg(clk) target: uint<16> = match state {
+        State::GotB => rdata,
+        _ => target,
+    };
+
+    let result: uint<16> = trunc(rdata - operand);
+    reg(clk) jump: bool = match state {
+        State::Write => result == 0 || result >= 0x8000,
+        _ => jump,
+    };
+
+    decl pc;
+    let following: uint<16> = trunc(pc + 1);
+    let next_pc = match state {
+        State::GotA => following,
+        State::GotB => following,
+        State::GotC => if jump { rdata } else { following },
+        _ => pc,
+    };
+    reg(clk) pc: uint<16> reset(rst: 0) = next_pc;
+
+    set addr = match state {
+        State::GotA => rdata,
+        State::GotB => rdata,
+        State::Write => target,
+        State::GotC => next_pc,
+        _ => pc,
+    };
+    set wdata = result;
+    set we = match state {
+        State::Write => !rst,
+        _ => false,
+    };
+}

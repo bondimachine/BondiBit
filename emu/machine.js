@@ -24,10 +24,11 @@ export class Machine {
 
   step() {
     const { mem, pc } = this;
-    const a = mem[pc], b = mem[(pc + 1) & 0xffff], c = mem[(pc + 2) & 0xffff];
+    const a = mem[pc], b = mem[(pc + 1) & 0xffff];
     const result = (mem[b] - mem[a]) & 0xffff;
     if (b < FRAME || b > LAST_IO) mem[b] = result;
-    this.pc = result === 0 || result >= 0x8000 ? c : (pc + 3) & 0xffff;
+    // c is read last, as in the hardware: an instruction can overwrite its own c
+    this.pc = result === 0 || result >= 0x8000 ? mem[(pc + 2) & 0xffff] : (pc + 3) & 0xffff;
   }
 
   setButtons(pressed) {

@@ -1,11 +1,13 @@
 # BondiBit
 
-A computer whose CPU has **one instruction**, emulated in the browser, and *Bolts & Wine*, a color
+A computer whose CPU has **one instruction**, emulated in the browser and written in the hardware
+language [Spade](https://spade-lang.org), and *Bolts & Wine*, a color
 platform game written for it. Level 1 follows round 1 of Nuts & Milk (Hudson Soft, 1984); the
 characters, art and code are original.
 
     npm start     # then open http://localhost:8123/
-    npm test      # needs Node only; nothing to install
+    npm test      # needs Node only; the CPU tests also need Swim and Icarus Verilog, or are skipped
+    npm run gates # size of the CPU; needs Swim and Yosys
 
 | Key | Button | In the game |
 |---|---|---|
@@ -40,6 +42,18 @@ Words and addresses are 16 bits, results wrap and are compared as signed. A 25.1
 
 The video reads memory as each frame starts, so a program has the whole frame to prepare the next.
 
+## The CPU
+
+`src/main.spade` is the CPU in hardware. The memory is outside, with one port and registered reads.
+An instruction makes 6 memory accesses, one per cycle: read `a`, `mem[a]`, `b`, `mem[b]`, write
+`mem[b]`, read `c`. As `c` is read last, an instruction can overwrite its own `c`.
+
+It has 56 flip-flops and 372 logic gates (AND, OR, XOR, NOT and 2-input multiplexers), or 144 LUTs
+on an iCE40 and 133 on an ECP5, as counted by Yosys 0.72.
+
+The tests simulate it next to the emulator, on random memory and on 600,000 instructions of the
+game, and compare the address and data of every access.
+
 ## The assembler
 
 Every macro expands to SUBLEQ triples and nothing else. `;` starts a comment, `#n` is a constant,
@@ -64,4 +78,5 @@ Directives: `.equ NAME value`, `.org address`, `.word a, b`, `.fill count, value
 - `emu/`: the machine, video, assembler and page
 - `programs/`: the game and its art
 - `tests/`: unit tests, plus an automated player that wins both levels using only the buttons
-- `rtl/subleq.v`: an early, untested 12-bit hardware sketch, kept as a reference for the CPU stage
+- `src/`: the CPU in Spade
+- `rtl/subleq.v`: an early, untested 12-bit sketch of the CPU, replaced by `src/`

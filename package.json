@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "gates": "swim build && yosys -QT -p 'read_verilog -sv build/spade.sv; synth -flatten -top subleq; abc -g simple; opt_clean; tee -o /dev/stderr stat' > /dev/null",
     "start": "python3 -m http.server 8123"
   }
 }
