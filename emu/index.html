@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bolts &amp; Wine</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 14px; background: #17151c; color: #cfc9d8; font: 14px ui-monospace, Menlo, monospace; }
+  canvas { image-rendering: pixelated; background: #000; }
+  p { margin: 0 12px; text-align: center; }
+  kbd { padding: 1px 6px; border: 1px solid #5a5366; border-radius: 4px; color: #fff; }
+  #error { color: #ff9a8a; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="screen" width="256" height="240" aria-label="Game screen"></canvas>
+<p><kbd>← ↑ ↓ →</kbd> move and climb &nbsp; <kbd>X</kbd> A: jump &nbsp; <kbd>Z</kbd> B: run &nbsp;
+  <kbd>Enter</kbd> START &nbsp; <kbd>Shift</kbd> SELECT: restart level</p>
+<p id="stats">Loading…</p>
+<p id="error" role="alert"></p>
+<script type="module">
+import { assemble } from './asm.js';
+import { Machine, FRAME_BUDGET } from './machine.js';
+import { render, COLORS } from './video.js';
+
+const KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
+  KeyX: 'A', KeyZ: 'B', ShiftLeft: 'SELECT', ShiftRight: 'SELECT', Enter: 'START' };
+const el = id => document.getElementById(id);
+const read = async name => {
+  const reply = await fetch(`../programs/${name}`, { cache: 'no-store' });
+  if (!reply.ok) throw new Error(`could not load ${name}`);
+  return reply.text();
+};
+
+try {
+  const { image, symbols, instructions } =
+    assemble(await read('game.sq'), { 'graphics.txt': await read('graphics.txt') });
+  const machine = new Machine(image, symbols.get('idle'));
+  const context = el('screen').getContext('2d');
+  const picture = context.createImageData(256, 240);
+  const rgba = new Uint32Array(picture.data.buffer);
+  const palette = COLORS.map(c => (0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16) >>> 0);
+  const pixels = new Uint8Array(256 * 240);
+
+  // Whole-number scaling, so every game pixel is the same size
+  const resize = () => {
+    const dots = devicePixelRatio || 1;
+    const fit = Math.min(innerWidth * dots / 256, (innerHeight - 110) * dots / 240);
+    el('screen').style.width = `${256 * Math.max(1, Math.floor(fit)) / dots}px`;
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  const held = new Set();
+  const tapped = new Set();   // so a press shorter than a frame is not lost
+  addEventListener('keydown', e => {
+    const button = KEYS[e.code];
+    if (!button || e.metaKey || e.ctrlKey || e.altKey) return;
+    e.preventDefault();
+    if (!e.repeat) { held.add(button); tapped.add(button); }
+  });
+  addEventListener('keyup', e => { held.delete(KEYS[e.code]); });
+  addEventListener('blur', () => held.clear());
+
+  let previous = performance.now(), owed = 0, frames = 0, peak = 0;
+  const tick = now => {
+    owed = Math.min(owed + (now - previous) * 0.06, 4);
+    previous = now;
+    let ran = false;
+    for (; owed >= 1; owed--) {
+      render(machine.mem, pixels);   // the video latches memory as the frame starts
+      machine.runFrame(new Set([...held, ...tapped]));
+      tapped.clear();
+      peak = Math.max(peak, machine.used);
+      ran = true;
+      if (++frames % 30 === 0) {
+        const share = (peak / FRAME_BUDGET * 100).toFixed(1);
+        el('stats').textContent = `${instructions} SUBLEQ instructions in memory · ` +
+          `${peak.toLocaleString('en')} run in the busiest recent frame (${share}% of the budget)`;
+        peak = 0;
+      }
+    }
+    if (ran) {
+      for (let i = 0; i < pixels.length; i++) rgba[i] = palette[pixels[i]];
+      context.putImageData(picture, 0, 0);
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+} catch (error) {
+  el('stats').textContent = '';
+  el('error').textContent = error.message;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,1405 @@
+; BOLTS & WINE - a single-screen platform game for a computer with one instruction.
+; You are Wine. Collect all the fruit to open the house where the Bottle is waiting, and keep
+; away from the Bolt.
+; Level 1 follows the first round of Nuts & Milk (Hudson Soft, 1984).
+;
+; Positions are in 1/16 pixel, so a 16x16 cell is 256 units and a frame at speed 16 moves
+; one pixel. The level grid is 18 wide: the 16 visible columns, plus one on each side that
+; repeats the opposite edge, because Wine can walk off one side and come back on the other.
+
+.equ FRAME      0xFF00
+.equ BTN_A      0xFF01
+.equ BTN_B      0xFF02
+.equ BTN_SELECT 0xFF03
+.equ BTN_START  0xFF04
+.equ BTN_UP     0xFF05
+.equ BTN_DOWN   0xFF06
+.equ BTN_LEFT   0xFF07
+.equ BTN_RIGHT  0xFF08
+.equ MAP        0x9000
+.equ SPRITES    0x9400
+.equ PALETTES   0x9500
+
+; Grid cells: only solid ones are positive, so one instruction tells them apart
+.equ SPRING 3
+.equ GREEN  2
+.equ BRICK  1
+.equ EMPTY  0
+.equ ROPE  -1               ; climb it, or stand on its top end: a row of them is a bridge
+.equ FRUIT -2
+.equ DOOR  -3
+.equ START_WINE -4          ; only in level data
+.equ START_BOLT -5
+.equ WATER -6
+.equ BANANA -7             ; a fruit with another picture
+
+.equ STRIDE 18
+.equ GRID_SIZE 306          ; 18 x 17
+.equ CENTER 128
+.equ JUMP_SPEED 56
+.equ SPRING_SPEED 80        ; three cells: enough to catch the ropes, not the bricks
+.equ SPRING_TIME 6          ; frames the spring stays squeezed
+.equ DRAW_EVERY 2           ; frames between sprite updates, for the stepped motion of the era
+.equ POPUP_TIME 45
+.equ LONG_FALL 9            ; frames at full falling speed that stun: over 4 cells
+.equ STUN_TIME 90
+.equ BONUS_TIME 60           ; frames per 100 points of bonus lost
+.equ GRAVITY 4
+.equ MAX_FALL 64
+
+; Game states
+.equ TITLE   0
+.equ LOADING 1
+.equ PLAY    2
+.equ PAUSED  3
+.equ HIT     4
+.equ CLEARED 5
+.equ ENDED   6
+
+        CALL show_title
+
+; ---------------------------------------------------------------- main loop
+idle:   JEQ FRAME, last_frame, idle
+        MOV FRAME, last_frame
+        ADD #1, tick
+        CALL read_buttons
+        JEQ state, #PLAY, play
+        JEQ state, #LOADING, loading
+        JEQ state, #PAUSED, paused
+        JEQ state, #HIT, hit
+        JEQ state, #CLEARED, cleared
+; title and end screens
+        JLE start_hit, idle
+        JEQ state, #ENDED, to_title
+        CLR level
+        MOV #3, lives
+        MOV #zeros, src
+        MOV #score, dst
+        CALL copy_score
+        CALL begin_level
+        JMP idle
+to_title:
+        CALL show_title
+        JMP idle
+
+loading:
+        CALL load_row
+        JMP idle
+
+play:   JGT start_hit, pause
+        JGT select_hit, restart
+        CALL move_wine
+        CALL move_bolt
+        CALL check_jump
+        SUB #1, draw_left
+        JGT draw_left, @still
+        MOV #DRAW_EVERY, draw_left
+        CALL draw_actors
+@still:
+        CALL check_cell
+        JNE state, #PLAY, idle
+        CALL check_danger
+        CALL run_bonus
+        JMP idle
+pause:  MOV #PAUSED, state
+        MOV #text_paused, src
+        MOV #MAP+13, dst
+        CALL print
+        JMP idle
+restart:
+        MOV #saved, src
+        MOV #score, dst
+        CALL copy_score
+        CALL begin_level
+        JMP idle
+
+paused: JLE start_hit, idle
+        MOV #PLAY, state
+        MOV #text_blank, src
+        MOV #MAP+13, dst
+        CALL print
+        JMP idle
+
+hit:    SUB #1, timer
+        JGT timer, idle
+        SUB #1, lives
+        CALL draw_lives
+        JLE lives, game_over
+        CALL begin_level                ; the fruit comes back; the score stays
+        JMP idle
+game_over:
+        MOV #text_over, src
+        CALL show_end
+        JMP idle
+
+cleared:
+        SUB #1, timer
+        JGT timer, idle
+        ADD #1, level
+        JGE level, #2, victory
+        CALL begin_level
+        JMP idle
+victory:
+        MOV #text_win, src
+        CALL show_end
+        MOV #1904, pair_x
+        MOV #2304, pair_y
+        CALL draw_pair_in_love
+        JMP idle
+
+; ---------------------------------------------------------------- input
+; *_hit is positive only on the frame the button goes down.
+.sub read_buttons
+        MOV BTN_A, a_hit
+        SUB a_was, a_hit
+        MOV BTN_A, a_was
+        MOV BTN_START, start_hit
+        SUB start_was, start_hit
+        MOV BTN_START, start_was
+        MOV BTN_SELECT, select_hit
+        SUB select_was, select_hit
+        MOV BTN_SELECT, select_was
+.endsub
+
+; ---------------------------------------------------------------- grid
+; In: cx, cy = a point. Out: cell = its type, cell_at = its address, column (-1 to 16), row,
+; and cx, cy = the position inside the cell (0 to 255).
+.sub look
+        MOV #grid, cell_at
+        MOV #-1, column
+        CLR row
+        ADD #257, cx                    ; one cell for the left border, +1 because SUBLEQ jumps on <= 0
+@x:     SUBLEQ #256, cx, @x_done
+        ADD #1, cell_at
+        ADD #1, column
+        JMP @x
+@x_done: ADD #255, cx
+        ADD #1, cy
+@y:     SUBLEQ #256, cy, @y_done
+        ADD #STRIDE, cell_at
+        ADD #1, row
+        JMP @y
+@y_done: ADD #255, cy
+        LOAD cell_at, cell
+.endsub
+
+; Draws the 16x16 picture `picture` at column, row.
+.sub draw_cell
+        MOV row, dst
+        ADD dst, dst
+        ADD dst, dst
+        ADD dst, dst
+        ADD dst, dst
+        ADD dst, dst
+        ADD column, dst
+        ADD dst, dst
+        ADD #MAP, dst
+        STORE picture, dst
+        ADD #1, dst
+        ADD #1, picture
+        STORE picture, dst
+        ADD #31, dst
+        ADD #1, picture
+        STORE picture, dst
+        ADD #1, dst
+        ADD #1, picture
+        STORE picture, dst
+.endsub
+
+; ---------------------------------------------------------------- player
+.sub move_wine
+        CLR moving
+        JLE squeezed, @free
+        SUB #1, squeezed
+        JGT squeezed, @squeeze
+        MOV #GFX_SPRING+768, picture    ; let go
+        CALL draw_spring
+        CLR grounded
+        MOV #-SPRING_SPEED, speed_y
+        JMP @drop
+@squeeze:
+        RET
+@free:  JLE stun, @awake
+        SUB #1, stun
+        JLE a_hit, @fall                ; A wakes Wine up early
+        CLR stun
+        JMP @fall
+@awake: JGT climbing, @climb
+
+; grab a rope
+        JLE BTN_UP, @no_up
+        CALL look_center
+        JEQ cell, #ROPE, @grab
+@no_up: JLE BTN_DOWN, @walk
+        JLE grounded, @walk
+        MOV wine_x, cx
+        ADD #CENTER, cx
+        MOV wine_y, cy
+        ADD #256, cy
+        CALL look
+        JNE cell, #ROPE, @walk
+        ADD #16, wine_y
+@grab:  MOV #1, climbing
+        ADD #CENTER, wine_x              ; line up with the column
+        SUB cx, wine_x
+        CLR speed_y
+        CLR grounded
+        CLR fall_time
+        RET
+
+@climb: JGT a_hit, @leap
+        JGT BTN_UP, @line_up
+        JGT BTN_DOWN, @line_up
+        JGT BTN_LEFT, @hand_left
+        JGT BTN_RIGHT, @hand_right
+        RET
+; hand over hand along a bridge, or off the side of a rope
+@hand_left:
+        MOV #1, moving
+        SUB #16, wine_x
+        MOV #48, edge
+        CALL look_side
+        JLE wall, @still_on
+        ADD #16, wine_x
+        RET
+@hand_right:
+        MOV #1, moving
+        ADD #16, wine_x
+        MOV #207, edge
+        CALL look_side
+        JLE wall, @still_on
+        SUB #16, wine_x
+        RET
+; before going up or down, slide to the middle of the column
+@line_up:
+        CALL look_center
+        JNE cell, #ROPE, @lined_up
+        SUB #CENTER, cx
+        JEQ cx, @lined_up
+        MOV #1, moving
+        JGT cx, @slide_left
+        JGE cx, #-32, @snap
+        ADD #32, wine_x
+        RET
+@slide_left:
+        JLE cx, #32, @snap
+        SUB #32, wine_x
+        RET
+@snap:  SUB cx, wine_x
+@lined_up:
+        JLE BTN_UP, @go_down
+@go_up: SUB #16, wine_y
+        MOV #1, moving
+        JMP @still_on
+@go_down:
+        ADD #16, wine_y
+        MOV #1, moving
+@still_on:
+        MOV wine_x, cx
+        ADD #CENTER, cx
+        MOV wine_y, cy
+        ADD #255, cy
+        CALL look
+        JEQ cell, #ROPE, @stay
+        JGT cell, @ground
+        CALL look_center                ; hanging from the bottom end still counts
+        JEQ cell, #ROPE, @stay
+        CLR climbing
+        JMP @fall
+@ground:
+        CLR climbing                    ; solid ground stops the climb; the fall lands on it
+        ADD #255, wine_y
+        SUB cy, wine_y
+        SUB #256, wine_y
+        JMP @fall
+@stay:  RET
+@leap:  MOV #-JUMP_SPEED, speed_y
+        CLR climbing
+
+; walk or run, and stop at walls
+@walk:  MOV #16, speed
+        JLE BTN_B, @slow
+        MOV #24, speed
+@slow:  JGT BTN_RIGHT, @right
+        JLE BTN_LEFT, @jump
+        MOV #1, facing
+        MOV #1, moving
+        SUB speed, wine_x
+        MOV #48, edge
+        CALL look_side
+        JLE wall, @jump
+        ADD #256, wine_x
+        SUB cx, wine_x
+        JMP @jump
+@right: CLR facing
+        MOV #1, moving
+        ADD speed, wine_x
+        MOV #207, edge
+        CALL look_side
+        JLE wall, @jump
+        SUB cx, wine_x
+        SUB #1, wine_x
+
+@jump:  JLE grounded, @fall
+        JLE a_hit, @fall
+        MOV #-JUMP_SPEED, speed_y
+
+@fall:  CLR grounded
+        ADD #GRAVITY, speed_y
+        JLT speed_y, #MAX_FALL, @drop
+        MOV #MAX_FALL, speed_y
+        ADD #1, fall_time
+@drop:  ADD speed_y, wine_y
+        MOV #56, edge
+        CALL touch
+        JGT stopped, @done
+        MOV #200, edge
+        CALL touch
+@done:
+; leaving one side of the screen enters the other
+        JGE wine_x, #-CENTER, @not_left
+        ADD #4096, wine_x
+@not_left:
+        JLT wine_x, #4096-CENTER, @not_right
+        SUB #4096, wine_x
+@not_right:
+.endsub
+
+.sub draw_spring
+        MOV spring_column, column
+        MOV spring_row, row
+        CALL draw_cell
+.endsub
+
+.sub look_center
+        MOV wine_x, cx
+        ADD #CENTER, cx
+        MOV wine_y, cy
+        ADD #CENTER, cy
+        CALL look
+.endsub
+
+; wall is positive if the side `edge` units from wine_x is inside a block
+.sub look_side
+        MOV wine_x, cx
+        ADD edge, cx
+        MOV wine_y, cy
+        ADD #40, cy
+        CALL look
+        MOV cell, wall
+        JGT wall, @done
+        MOV wine_x, cx
+        ADD edge, cx
+        MOV wine_y, cy
+        ADD #239, cy
+        CALL look
+        MOV cell, wall
+@done:
+.endsub
+
+; Lands on, or bumps into, whatever is `edge` units from wine_x.
+.sub touch
+        CLR stopped
+        MOV wine_x, cx
+        ADD edge, cx
+        MOV wine_y, cy
+        JLT speed_y, @rising
+        ADD #256, cy
+        CALL look
+        JGT cell, @land
+        JNE cell, #ROPE, @done
+        JGT cy, speed_y, @done          ; the top of a rope only holds feet that just crossed it
+        SUB #STRIDE, cell_at
+        LOAD cell_at, cell
+        JEQ cell, #ROPE, @done
+@land:  SUB cy, wine_y
+        JLE speed_y, #16, @firm         ; just standing or walking
+        MOV wine_x, cx
+        ADD #CENTER, cx
+        MOV wine_y, cy
+        ADD #256, cy
+        CALL look
+        JNE cell, #SPRING, @firm
+        MOV #SPRING_TIME, squeezed      ; dropped onto a spring
+        MOV column, spring_column
+        MOV row, spring_row
+        MOV #GFX_SQUEEZED+768, picture
+        CALL draw_spring
+        CLR draw_left
+        CLR fall_time
+@firm:  MOV #1, grounded
+        JLE fall_time, #LONG_FALL, @soft
+        MOV #STUN_TIME, stun
+@soft:  CLR fall_time
+        JMP @stop
+@rising:
+        ADD #32, cy
+        CALL look
+        JLE cell, @done
+        ADD #256, wine_y
+        SUB cy, wine_y
+@stop:  CLR speed_y
+        MOV #1, stopped
+@done:
+.endsub
+
+; ---------------------------------------------------------------- the Bolt
+; Walks and climbs cell by cell: bolt_step is the grid offset of the current move (0, +-1 or
+; +-18) and bolt_left the frames left until it completes. Falls and hops use real gravity.
+.sub move_bolt
+        JGT bolt_falling, @fall
+        JGT bolt_hop, @hop
+        JGT bolt_left, @go
+        CALL look_center                ; row = the player's row
+        CALL choose_step
+        JGT bolt_falling, @fall
+        JGT bolt_hop, @hop
+        MOV bolt_time, bolt_left
+@go:    SUB #1, bolt_left
+        JEQ bolt_step, #1, @right
+        JEQ bolt_step, #-1, @left
+        JEQ bolt_step, #STRIDE, @down
+        JEQ bolt_step, @done
+        SUB bolt_speed, bolt_y
+        RET
+@right: ADD bolt_speed, bolt_x
+        CLR bolt_flip
+        RET
+@left:  SUB bolt_speed, bolt_x
+        MOV #1, bolt_flip
+        RET
+@down:  ADD bolt_speed, bolt_y
+        RET
+
+; Two cells at walking speed: up to the edge of the gap, over it, and on.
+@hop:   JGT bolt_heading, @hop_right
+        SUB bolt_speed, bolt_x
+        MOV #1, bolt_flip
+        JMP @hop_on
+@hop_right:
+        ADD bolt_speed, bolt_x
+        CLR bolt_flip
+@hop_on:
+        SUB #1, bolt_hop
+        JGT bolt_airborne, @fly
+        SUB #1, bolt_run_up
+        JNE bolt_run_up, @done
+        MOV #1, bolt_airborne
+        NEG bolt_spring, bolt_speed_y
+        RET
+@fly:   ADD #GRAVITY, bolt_speed_y
+        ADD bolt_speed_y, bolt_y
+        JLT bolt_y, bolt_floor, @done
+        MOV bolt_floor, bolt_y
+        CLR bolt_airborne
+        CLR bolt_run_up
+        RET
+
+; bolt_floor is the height of the next cell down
+@fall:  ADD #GRAVITY, bolt_speed_y
+        JLE bolt_speed_y, #MAX_FALL, @drop
+        MOV #MAX_FALL, bolt_speed_y
+@drop:  ADD bolt_speed_y, bolt_y
+        JLT bolt_y, bolt_floor, @done
+        ADD #STRIDE, bolt_at
+        ADD #1, bolt_row
+        LOAD bolt_at, cell
+        JEQ cell, #WATER, @drown
+        MOV bolt_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, cell
+        JGT cell, @stand
+        JEQ cell, #ROPE, @stand
+        ADD #256, bolt_floor
+        RET
+@stand: MOV bolt_floor, bolt_y
+        CLR bolt_falling
+        CLR bolt_left
+        RET
+@drown: CALL place_bolt
+@done:
+.endsub
+
+.sub choose_step
+        LOAD bolt_at, here
+        MOV bolt_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, below
+        JEQ here, #ROPE, @held          ; nothing to hold or stand on: fall
+        JGT below, @held
+        JEQ below, #ROPE, @held
+        MOV #1, bolt_falling
+        CLR bolt_speed_y
+        MOV bolt_y, bolt_floor
+        ADD #256, bolt_floor
+        RET
+@held:  JEQ row, bolt_row, @level
+        JLT row, bolt_row, @above
+; the player is lower: take a rope down, unless it is only a bridge
+        JNE below, #ROPE, @across
+        ADD #STRIDE, probe
+        LOAD probe, cell
+        JGT cell, @down
+        JEQ cell, #ROPE, @down
+        JMP @across
+@above: JEQ here, #ROPE, @up
+        MOV bolt_at, probe
+        SUB #STRIDE, probe
+        LOAD probe, cell
+        JEQ cell, #ROPE, @up            ; reach for a rope just overhead
+        JMP @across
+; same height: turn towards the player
+@level: MOV #1, bolt_heading
+        MOV wine_x, probe
+        SUB bolt_x, probe
+        JGE probe, @across
+        MOV #-1, bolt_heading
+@across:
+        CALL try_heading
+        JGT stopped, @turn
+        RET
+@turn:  NEG bolt_heading, probe
+        MOV probe, bolt_heading
+        CALL try_heading
+        JGT stopped, @hang
+        RET
+; nowhere to walk: carry on along the rope, turning back at its top or at the ground
+@hang:  JLE bolt_climb, @rise
+        JLE below, @down
+@rise:  JEQ here, #ROPE, @up
+        JEQ below, #ROPE, @down
+        CLR bolt_step
+        RET
+@up:    MOV #-STRIDE, bolt_step
+        MOV #-1, bolt_climb
+        SUB #1, bolt_row
+        ADD bolt_step, bolt_at
+        RET
+@down:  MOV #STRIDE, bolt_step
+        MOV #1, bolt_climb
+        ADD #1, bolt_row
+        ADD bolt_step, bolt_at
+.endsub
+
+; Steps along bolt_heading if there is room and something to stand on; else stopped = 1.
+.sub try_heading
+        MOV #1, stopped
+        JGT bolt_heading, @right        ; only Wine can cross the edges of the screen
+        JLE bolt_x, @done
+        JMP @inside
+@right: JGE bolt_x, #3840, @done
+@inside:
+        MOV bolt_at, probe
+        ADD bolt_heading, probe
+        LOAD probe, cell
+        JGT cell, @done
+        ADD #STRIDE, probe
+        LOAD probe, cell
+        JGT cell, @ok
+        JEQ cell, #ROPE, @ok
+; a gap: hop over it if there is ground on the other side
+        JLE bolt_heading, @hop_left
+        JGT bolt_x, #3328, @done
+        JMP @far
+@hop_left:
+        JLT bolt_x, #512, @done
+@far:   ADD bolt_heading, probe
+        LOAD probe, cell
+        JLE cell, @done
+        SUB #STRIDE, probe
+        LOAD probe, cell
+        JGT cell, @done
+        MOV bolt_time, bolt_hop
+        ADD bolt_time, bolt_hop
+        MOV bolt_edge, bolt_run_up
+        MOV bolt_y, bolt_floor
+        ADD bolt_heading, bolt_at
+@ok:    CLR stopped
+        MOV bolt_heading, bolt_step
+        ADD bolt_step, bolt_at
+@done:
+.endsub
+
+; ---------------------------------------------------------------- rules
+; Picks up fruit, enters the door, and notices falls.
+.sub check_cell
+        JGE wine_y, #3840, @lose
+        CALL look_center
+        JEQ cell, #WATER, @lose
+        JEQ cell, #FRUIT, @fruit
+        JEQ cell, #BANANA, @fruit
+        JEQ cell, #DOOR, @door
+        RET
+@lose:  CALL lose_life
+        RET
+@fruit: STORE #EMPTY, cell_at
+        MOV #GFX_EMPTY, picture
+        CALL draw_cell
+        MOV #score+3, digit             ; 800 points
+        MOV #8, amount
+        CALL add_score
+        SUB #1, fruit
+        JGT fruit, @done
+        MOV door_column, column
+        MOV door_row, row
+        MOV #GFX_OPEN, picture
+        CALL draw_cell
+        MOV door_column, units          ; the Bottle comes to the door
+        CALL times_256
+        MOV units, x
+        MOV door_row, units
+        CALL times_256
+        MOV units, y
+        CLR flip
+        MOV #SPR_BOTTLE+512, sprite
+        MOV #SPRITES+48, slot
+        CALL draw_actor
+        RET
+@door:  JGT fruit, @done
+        MOV #score+3, digit             ; what is left of the bonus
+        MOV bonus+1, amount
+        SUB #'0', amount
+        CALL add_score
+        MOV #score+2, digit
+        MOV bonus, amount
+        SUB #'0', amount
+        CALL add_score
+        MOV door_column, units
+        CALL times_256
+        MOV units, pair_x
+        SUB #144, pair_x
+        MOV door_row, units
+        CALL times_256
+        MOV units, pair_y
+        MOV #3840, x                    ; the Bolt leaves them alone
+        MOV #3840, y
+        MOV #SPRITES+16, slot
+        CALL draw_actor
+        CALL draw_pair_in_love
+        MOV door_row, row
+        MOV door_column, column
+        SUB #1, column
+        MOV #GFX_INSIDE, picture
+        CALL draw_cell                  ; leaves picture on its last tile
+        ADD #1, column
+        ADD #1, picture
+        CALL draw_cell
+        ADD #1, column
+        ADD #1, picture
+        CALL draw_cell
+        MOV #CLEARED, state
+        MOV #90, timer
+        MOV #text_clear, src
+        MOV #MAP+10, dst
+        CALL print
+@done:
+.endsub
+
+; 200 points for passing right over the Bolt in mid-air and landing safely.
+.sub check_jump
+        JLE popup_left, @no_popup
+        SUB #1, popup_left
+        JGT popup_left, @no_popup
+        STORE #240, #SPRITES+32
+        STORE #240, #SPRITES+36
+        STORE #240, #SPRITES+40
+        STORE #240, #SPRITES+44
+@no_popup:
+        JGT climbing, @forget
+        JGT grounded, @landed
+        MOV wine_x, probe
+        SUB bolt_x, probe
+        JGE probe, #160, @done
+        JLE probe, #-160, @done
+        MOV bolt_y, probe
+        SUB wine_y, probe
+        JLT probe, #176, @done
+        JGT probe, #448, @done
+        MOV #1, jumped_over
+        RET
+@landed:
+        JLE jumped_over, @done
+        MOV #score+3, digit
+        MOV #2, amount
+        CALL add_score
+        MOV wine_x, x
+        MOV wine_y, y
+        SUB #256, y
+        CLR flip
+        MOV #SPR_200, sprite
+        MOV #SPRITES+32, slot
+        CALL draw_actor
+        MOV #POPUP_TIME, popup_left
+@forget:
+        CLR jumped_over
+@done:
+.endsub
+
+.sub check_danger
+        MOV wine_x, probe
+        SUB bolt_x, probe
+        JGE probe, #160, @safe
+        JLE probe, #-160, @safe
+        MOV wine_y, probe
+        SUB bolt_y, probe
+        JGE probe, #176, @safe
+        JLE probe, #-176, @safe
+        CALL lose_life
+@safe:
+.endsub
+
+.sub lose_life
+        MOV #HIT, state
+        MOV #60, timer
+        MOV #SPR_WINE_HIT, sprite
+        CALL draw_wine
+.endsub
+
+; Adds `amount` (0 to 9) to the score digit at `digit`, carrying to the left.
+.sub add_score
+@next:  LOAD digit, probe
+        ADD amount, probe
+        STORE probe, digit
+        JLE probe, #'9', @added
+        SUB #10, probe
+        STORE probe, digit
+        MOV #1, amount
+        SUB #1, digit
+        JGE digit, #score, @next
+@added:
+; a new best score?
+        MOV #score, src
+        MOV #top, dst
+@compare:
+        LOAD src, probe
+        LOAD dst, cell
+        JGT probe, cell, @best
+        JLT probe, cell, @show
+        ADD #1, src
+        ADD #1, dst
+        JLT src, #score+6, @compare
+        JMP @show
+@best:  MOV #score, src
+        MOV #top, dst
+        CALL copy_score
+@show:  CALL draw_score
+.endsub
+
+; Copies six digits from src to dst.
+.sub copy_score
+        MOV #6, units
+@next:  LOAD src, probe
+        STORE probe, dst
+        ADD #1, src
+        ADD #1, dst
+        SUB #1, units
+        JGT units, @next
+.endsub
+
+; The bonus starts at 4000 and drops by 100 at a time until it reaches zero.
+.sub run_bonus
+        SUB #1, bonus_left
+        JGT bonus_left, @done
+        MOV #BONUS_TIME, bonus_left
+        JGT bonus+1, #'0', @hundred
+        JLE bonus, #'0', @done
+        SUB #1, bonus
+        MOV #'9', bonus+1
+        JMP @show
+@hundred:
+        SUB #1, bonus+1
+@show:  CALL draw_bonus
+@done:
+.endsub
+
+; ---------------------------------------------------------------- sprites
+.sub draw_actors
+        ADD moving, stride_time         ; change step every second update
+        JLE stride_time, #1, @same
+        CLR stride_time
+        MOV #1, probe
+        SUB stride, probe
+        MOV probe, stride
+@same:  MOV #SPR_WINE_HIT, sprite
+        JGT stun, @wine
+        MOV #SPR_WINE_STAND, sprite
+        JGT climbing, @climb
+        JLE grounded, @step
+        JLE moving, @wine
+        JLE stride, @wine
+@step:  MOV #SPR_WINE_WALK, sprite
+        JMP @wine
+@climb: MOV #SPR_WINE_CLIMB, sprite
+        MOV stride, facing
+@wine:   CALL draw_wine
+        MOV bolt_x, x
+        MOV bolt_y, y
+        MOV bolt_flip, flip
+        MOV #SPR_BOLT_A+256, sprite
+        MOV bolt_time, probe             ; legs change halfway through each cell
+        SUB bolt_left, probe
+        SUB bolt_left, probe
+        JLE probe, @bolt
+        MOV #SPR_BOLT_B+256, sprite
+@bolt:   MOV #SPRITES+16, slot
+        CALL draw_actor
+.endsub
+
+; Wine and the Bottle side by side at pair_x, pair_y, with a heart above.
+.sub draw_pair_in_love
+        MOV pair_x, x
+        MOV pair_y, y
+        CLR flip
+        MOV #SPR_WINE_STAND, sprite
+        MOV #SPRITES, slot
+        CALL draw_actor
+        MOV pair_x, x
+        ADD #288, x
+        MOV pair_y, y
+        MOV #1, flip
+        MOV #SPR_BOTTLE+512, sprite
+        MOV #SPRITES+48, slot
+        CALL draw_actor
+        MOV pair_x, x
+        ADD #144, x
+        MOV pair_y, y
+        SUB #256, y
+        CLR flip
+        MOV #SPR_HEART+512, sprite
+        MOV #SPRITES+64, slot
+        CALL draw_actor
+.endsub
+
+.sub draw_wine
+        MOV wine_x, x
+        MOV wine_y, y
+        JLE squeezed, @up
+        ADD #96, y                      ; ride the spring down
+@up:    MOV facing, flip
+        MOV #SPRITES, slot
+        CALL draw_actor
+.endsub
+
+; Writes four hardware sprites at `slot` for the 16x16 picture `sprite` at x, y.
+.sub draw_actor
+        MOV x, units
+        CALL to_pixels
+        MOV pixels, x
+        MOV y, units
+        CALL to_pixels
+        MOV pixels, y
+        MOV sprite, left_tile
+        MOV sprite, right_tile
+        JGT flip, @flipped
+        ADD #1, right_tile
+        JMP @draw
+@flipped:
+        ADD #1, left_tile
+@draw:  CALL draw_pair
+        ADD #8, y
+        ADD #2, left_tile
+        ADD #2, right_tile
+        CALL draw_pair
+.endsub
+
+.sub draw_pair
+        STORE y, slot
+        ADD #1, slot
+        STORE x, slot
+        ADD #1, slot
+        STORE left_tile, slot
+        ADD #1, slot
+        STORE flip, slot
+        ADD #1, slot
+        STORE y, slot
+        ADD #1, slot
+        MOV x, probe
+        ADD #8, probe
+        STORE probe, slot
+        ADD #1, slot
+        STORE right_tile, slot
+        ADD #1, slot
+        STORE flip, slot
+        ADD #1, slot
+.endsub
+
+; pixels = units / 16, rounded down, for units >= -256
+.sub to_pixels
+        MOV #-16, pixels
+        ADD #257, units
+@cells: SUBLEQ #256, units, @fine
+        ADD #16, pixels
+        JMP @cells
+@fine:  ADD #256, units
+@ones:  SUBLEQ #16, units, @done
+        ADD #1, pixels
+        JMP @ones
+@done:
+.endsub
+
+.sub hide_sprites
+        MOV #SPRITES, dst
+@next:  STORE #240, dst
+        ADD #4, dst
+        JLT dst, #SPRITES+256, @next
+.endsub
+
+; ---------------------------------------------------------------- text
+; Prints the zero-terminated text at src to dst; both advance.
+.sub print
+@next:  LOAD src, probe
+        JEQ probe, @done
+        STORE probe, dst
+        ADD #1, src
+        ADD #1, dst
+        JMP @next
+@done:
+.endsub
+
+.sub draw_hud
+        MOV #text_scores, src
+        MOV #MAP+99, dst
+        CALL print
+        MOV #text_labels, src
+        MOV #MAP+141, dst
+        CALL print
+        CALL draw_score
+        CALL draw_lives
+        CALL draw_bonus
+        MOV #'0', MAP+185
+        MOV level, MAP+186
+        ADD #'1', MAP+186
+.endsub
+.sub draw_score
+        MOV #score, src
+        MOV #MAP+101, dst
+        CALL copy_score
+        MOV #top, src
+        MOV #MAP+112, dst
+        CALL copy_score
+.endsub
+.sub draw_bonus
+        MOV #bonus, src                 ; ends with a zero, like a text
+        MOV #MAP+178, dst
+        CALL print
+.endsub
+; Lives left after this one
+.sub draw_lives
+        MOV lives, MAP+174
+        ADD #'0'-1, MAP+174
+        JGT lives, @done
+        MOV #'0', MAP+174
+@done:
+.endsub
+
+.sub clear_screen
+        CALL hide_sprites
+        MOV #MAP, dst
+@next:  STORE #' ', dst
+        ADD #1, dst
+        JLT dst, #MAP+960, @next
+.endsub
+
+.sub show_title
+        MOV #TITLE, state
+        MOV #0x0F, PALETTES
+        CALL clear_screen
+        MOV #title_art, src
+        MOV #MAP+64, dst
+@next:  LOAD src, probe
+        STORE probe, dst
+        ADD #1, src
+        ADD #1, dst
+        JLT dst, #MAP+608, @next
+        MOV #GFX_AMP+512, picture       ; between the two words
+        MOV #7, column
+        MOV #5, row
+        CALL draw_cell
+        MOV #text_player, src
+        MOV #MAP+681, dst
+        CALL print
+        MOV #text_start, src
+        MOV #MAP+746, dst
+        CALL print
+        MOV #text_keys, src
+        MOV #MAP+865, dst
+        CALL print
+        CLR facing
+        MOV #512, wine_x
+        MOV #2752, wine_y
+        MOV #SPR_WINE_WALK, sprite
+        CALL draw_wine
+        MOV #3328, x
+        MOV #2752, y
+        MOV #1, flip
+        MOV #SPR_BOLT_A+256, sprite
+        MOV #SPRITES+16, slot
+        CALL draw_actor
+.endsub
+
+; End screen with the message at src and the final score
+.sub show_end
+        MOV #ENDED, state
+        CALL clear_screen
+        MOV #MAP+395, dst
+        CALL print
+        MOV #text_score, src
+        MOV #MAP+490, dst
+        CALL print
+        MOV #score, src                 ; the digits are followed by a zero
+        CALL print
+        MOV #text_start, src
+        MOV #MAP+746, dst
+        CALL print
+.endsub
+
+; ---------------------------------------------------------------- levels
+; A level is: backdrop, three block colors, Bolt speed, frames per cell (256 / speed), frames
+; from a cell to the edge of a gap (160 / speed), take-off speed for a hop, and the cells.
+; A hop crosses 192 units, so it lasts n = 192 / speed frames and takes off at 2 * (n + 1).
+.sub begin_level
+        MOV #LOADING, state
+        CALL clear_screen
+        MOV #score, src
+        MOV #saved, dst
+        CALL copy_score
+        MOV #'4', bonus
+        MOV #'0', bonus+1
+        MOV #BONUS_TIME, bonus_left
+        MOV #level_1, level_at
+        JLE level, @header
+        MOV #level_2, level_at
+@header:
+        LOAD level_at, PALETTES
+        ADD #1, level_at
+        LOAD level_at, PALETTES+5
+        ADD #1, level_at
+        LOAD level_at, PALETTES+6
+        ADD #1, level_at
+        LOAD level_at, PALETTES+7
+        ADD #1, level_at
+        LOAD level_at, bolt_speed
+        ADD #1, level_at
+        LOAD level_at, bolt_time
+        ADD #1, level_at
+        LOAD level_at, bolt_edge
+        ADD #1, level_at
+        LOAD level_at, bolt_spring
+        ADD #1, level_at
+        CLR fruit
+        MOV #1, load_row_n
+        MOV #grid, cell_at
+@clear: STORE #EMPTY, cell_at
+        ADD #1, cell_at
+        JLT cell_at, #grid+GRID_SIZE, @clear
+        MOV #grid+STRIDE+1, cell_at
+.endsub
+
+; Unpacks and draws one row per frame, then starts the game.
+.sub load_row
+        CLR column
+        MOV load_row_n, row
+@next:  LOAD level_at, cell
+        ADD #1, level_at
+        JEQ cell, @store
+        JGT cell, @store
+        JEQ cell, #ROPE, @store
+        JEQ cell, #WATER, @store
+        JEQ cell, #FRUIT, @fruit
+        JEQ cell, #BANANA, @fruit
+        JEQ cell, #DOOR, @door
+        JEQ cell, #START_WINE, @wine
+        MOV column, bolt_start_column
+        MOV row, bolt_start_row
+        MOV cell_at, bolt_start_at
+        JMP @actor
+@wine:   MOV column, wine_start_column
+        MOV row, wine_start_row
+@actor: CLR cell
+        JMP @store
+@fruit: ADD #1, fruit
+        JMP @store
+@door:  MOV column, door_column
+        MOV row, door_row
+@store: STORE cell, cell_at
+        ADD #1, cell_at
+        MOV #pictures-BANANA, probe
+        ADD cell, probe
+        LOAD probe, picture
+        CALL draw_cell
+        ADD #1, column
+        JLT column, #16, @next
+        MOV cell_at, probe              ; repeat column 0 on the far right
+        SUB #16, probe
+        LOAD probe, cell
+        STORE cell, cell_at
+        ADD #15, probe                  ; and column 15 on the far left
+        LOAD probe, cell
+        SUB #16, probe
+        STORE cell, probe
+        ADD #2, cell_at
+        ADD #1, load_row_n
+        JLT load_row_n, #15, @done
+        CALL draw_house
+        CALL draw_hud
+        CALL place_actors
+        CALL draw_actors
+        MOV #PLAY, state
+@done:
+.endsub
+
+; 3 x 2 cells of picture, with the door in the bottom middle
+.sub draw_house
+        MOV #GFX_HOUSE, picture
+        MOV door_row, row
+        SUB #1, row
+@row:   MOV door_column, column
+        SUB #1, column
+@cell:  CALL draw_cell                  ; leaves picture on its last tile
+        ADD #1, picture
+        ADD #1, column
+        MOV column, probe
+        SUB door_column, probe
+        JLE probe, #1, @cell
+        ADD #1, row
+        JLE row, door_row, @row
+.endsub
+
+.sub place_actors
+        MOV wine_start_column, units
+        CALL times_256
+        MOV units, wine_x
+        MOV wine_start_row, units
+        CALL times_256
+        MOV units, wine_y
+        CLR speed_y
+        CLR climbing
+        CLR moving
+        CLR facing
+        CLR stun
+        CLR squeezed
+        CLR jumped_over
+        CLR draw_left
+        CLR fall_time
+        MOV #1, grounded
+        CALL place_bolt
+.endsub
+
+.sub place_bolt
+        MOV bolt_start_column, units
+        CALL times_256
+        MOV units, bolt_x
+        MOV bolt_start_row, units
+        CALL times_256
+        MOV units, bolt_y
+        MOV bolt_start_row, bolt_row
+        MOV bolt_start_at, bolt_at
+        MOV #-1, bolt_heading
+        CLR bolt_climb
+        CLR bolt_step
+        CLR bolt_left
+        CLR bolt_hop
+        CLR bolt_airborne
+        CLR bolt_falling
+.endsub
+
+.sub times_256
+        MOV #8, probe
+@next:  ADD units, units
+        SUB #1, probe
+        JGT probe, @next
+.endsub
+
+; Cell pictures, from BANANA up to SPRING (the two starts have none)
+pictures: .word GFX_BANANA+256, GFX_WATER, 0, 0, GFX_HOUSE+16, GFX_FRUIT+768, GFX_ROPE+768
+        .word GFX_EMPTY, GFX_BRICK+256, GFX_GREEN+512, GFX_SPRING+768
+
+.legend '.' EMPTY
+.legend '#' BRICK
+.legend 'G' GREEN
+.legend 'S' SPRING
+.legend 'H' ROPE
+.legend 'o' FRUIT
+.legend 'b' BANANA
+.legend 'D' DOOR
+.legend '~' WATER
+.legend 'W' START_WINE
+.legend 'B' START_BOLT
+
+; Round 1 of Nuts & Milk, cell by cell
+level_1: .word 0x0F, 0x28, 0x27, 0x30, 8, 32, 20, 50
+.cells "................"
+.cells "................"
+.cells "...D............"
+.cells "G.###.GGGGHGGGGG"
+.cells ".....o....H....."
+.cells "..####....HHHH.."
+.cells ".......W..H....."
+.cells "..HHHHHHHHH..o.."
+.cells "..H.......H....."
+.cells "..b.......H....."
+.cells "..............B."
+.cells "###.#S##.#######"
+.cells "................"
+.cells "~~~~~~~~~~~~~~~~"
+
+level_2: .word 0x0F, 0x28, 0x23, 0x30, 16, 16, 10, 26
+.cells "................"
+.cells "................"
+.cells ".D..o.....o....b"
+.cells "###.GGGH.GGG..##"
+.cells ".......H........"
+.cells ".......H........"
+.cells "b......H..B...o."
+.cells "##H########HHHHH"
+.cells "..H............."
+.cells "..H..o....o....."
+.cells "######..#####H##"
+.cells ".............H.."
+.cells "..o....o.....H.W"
+.cells "##S#~~####~~####"
+
+.legend '.' ' '
+.legend '#' GFX_TITLE
+title_art:
+.cells ".####...###..#.....#####..####.."
+.cells ".#...#.#...#.#.......#...#......"
+.cells ".#...#.#...#.#.......#...#......"
+.cells ".####..#...#.#.......#....###..."
+.cells ".#...#.#...#.#.......#.......#.."
+.cells ".#...#.#...#.#.......#.......#.."
+.cells ".####...###..#####...#...####..."
+.cells "................................"
+.cells "................................"
+.cells "................................"
+.cells "....#...#..###..#...#.#####....."
+.cells "....#...#...#...#...#.#........."
+.cells "....#...#...#...##..#.#........."
+.cells "....#.#.#...#...#.#.#.####......"
+.cells "....#.#.#...#...#..##.#........."
+.cells "....#.#.#...#...#...#.#........."
+.cells ".....#.#...###..#...#.#####....."
+
+; ---------------------------------------------------------------- texts
+text_player: .text "1 PLAYER GAME"
+text_keys:   .text "A JUMP  B RUN  UP-DOWN CLIMB"
+text_start:  .text "PRESS START"
+text_scores: .text "1-       TOP-"
+text_labels: .text "WINE BONUS ROUND"
+text_paused: .text "PAUSED"
+text_blank:  .text "      "
+text_clear:  .text "LEVEL CLEAR!"
+text_over:   .text "GAME OVER"
+text_win:    .text "YOU WIN!"
+text_score:  .text "SCORE "
+
+; ---------------------------------------------------------------- variables
+state: .word 0
+level: .word 0
+lives: .word 0
+fruit: .word 0
+timer: .word 0
+tick: .word 0
+last_frame: .word 0
+score: .word '0', '0', '0', '0', '0', '0', 0
+top:   .word '0', '0', '0', '0', '0', '0', 0
+saved: .fill 6, 0
+zeros: .word '0', '0', '0', '0', '0', '0'
+bonus: .word '4', '0', '0', '0', 0
+bonus_left: .word 0
+amount: .word 0
+a_hit: .word 0
+a_was: .word 0
+start_hit: .word 0
+start_was: .word 0
+select_hit: .word 0
+select_was: .word 0
+
+wine_x: .word 0
+wine_y: .word 0
+speed_y: .word 0
+grounded: .word 0
+climbing: .word 0
+moving: .word 0
+facing: .word 0
+stride: .word 0
+stride_time: .word 0
+fall_time: .word 0
+stun: .word 0
+squeezed: .word 0
+spring_column: .word 0
+spring_row: .word 0
+jumped_over: .word 0
+popup_left: .word 0
+draw_left: .word 0
+
+bolt_x: .word 0
+bolt_y: .word 0
+bolt_at: .word 0
+bolt_row: .word 0
+bolt_step: .word 0
+bolt_left: .word 0
+bolt_hop: .word 0
+bolt_falling: .word 0
+bolt_speed_y: .word 0
+bolt_floor: .word 0
+bolt_airborne: .word 0
+bolt_run_up: .word 0
+bolt_edge: .word 0
+bolt_spring: .word 0
+bolt_heading: .word 0
+bolt_climb: .word 0
+bolt_flip: .word 0
+bolt_speed: .word 0
+bolt_time: .word 1
+
+cx: .word 0
+cy: .word 0
+cell: .word 0
+cell_at: .word 0
+column: .word 0
+row: .word 0
+edge: .word 0
+wall: .word 0
+stopped: .word 0
+speed: .word 0
+here: .word 0
+below: .word 0
+probe: .word 0
+digit: .word 0
+src: .word 0
+dst: .word 0
+picture: .word 0
+sprite: .word 0
+slot: .word 0
+x: .word 0
+y: .word 0
+flip: .word 0
+units: .word 0
+pixels: .word 0
+left_tile: .word 0
+right_tile: .word 0
+
+level_at: .word 0
+load_row_n: .word 0
+wine_start_column: .word 0
+wine_start_row: .word 0
+bolt_start_column: .word 0
+bolt_start_row: .word 0
+bolt_start_at: .word 0
+door_column: .word 0
+door_row: .word 0
+pair_x: .word 0
+pair_y: .word 0
+grid: .fill GRID_SIZE, 0
+
+; ---------------------------------------------------------------- video memory
+.org PALETTES
+.word 0x0F, 0x21, 0x25, 0x30           ; text, house, water, title
+.word 0x0F, 0x28, 0x27, 0x30           ; bananas and bricks, set by each level
+.word 0x0F, 0x1A, 0x2A, 0x30           ; green blocks
+.word 0x0F, 0x16, 0x2A, 0x36           ; fruit, ropes, springs
+.word 0x0F, 0x15, 0x30, 0x36           ; Wine
+.word 0x0F, 0x2C, 0x30, 0x10           ; the Bolt
+.word 0x0F, 0x1A, 0x30, 0x16           ; the Bottle and the heart
+.graphics "graphics.txt"
