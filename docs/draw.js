@@ -76,7 +76,10 @@ line([[490, v + 212], [554, v + 212]], 'thick arrow'); line([[730, v + 212], [78
 line([[980, v + 200], [1044, v + 200]], 'wire arrow'); text(1012, v + 192, '3 bits', 'small', 'middle');
 line([[1200, v + 212], [1324, v + 212]], 'wire arrow');
 line([[980, v + 238], [1015, v + 238], [1015, v + 280], [1265, v + 280], [1265, v + 238], [1324, v + 238]], 'wire arrow'); text(1140, v + 274, '1 bit: brightness', 'small', 'middle');
-line([[230, v + 50], [1125, v + 50], [1125, v + 164]], 'wire arrow'); text(1110, v + 42, '6 delays of the color wave', 'small', 'end');
+block(300, v + 50, 430, 64, 'CPU', ['U1-U19']);
+line([[395, v + 114], [395, v + 164]], 'thick arrow'); text(405, v + 144, 'address', 'small');
+line([[645, v + 120], [645, v + 164]], 'thick both'); text(655, v + 144, 'data', 'small');
+line([[230, v + 20], [1125, v + 20], [1125, v + 164]], 'wire arrow'); text(1110, v + 12, '6 delays of the color wave', 'small', 'end');
 line([[135, v + 254], [135, v + 340], [294, v + 340]], 'wire arrow'); line([[490, v + 340], [1445, v + 340], [1445, v + 260]], 'wire arrow');
 text(40, v + 402, 'The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.', 'note');
 
@@ -182,20 +185,20 @@ line([[340, y + 34], [420, y + 34]], 'wire arrow'); text(430, y + 38, 'to the TV
 const H = y + 34 + MIXER.length * 34 + 20;
 
 const style = `
-text { font: 13px Helvetica, Arial, sans-serif; fill: #1f2328; }
+text { font: 13px Helvetica, Arial, sans-serif; fill: #e6edf3; }
 .title { font-size: 26px; font-weight: bold; } .head { font-size: 19px; font-weight: bold; } .name { font-size: 14px; font-weight: bold; }
-.note { fill: #57606a; } .small { font-size: 12px; fill: #57606a; white-space: pre; } .pin { font-size: 10px; fill: #6e7781; } .label { font-size: 12px; } .unit { font-size: 11px; }
+.note { fill: #9da7b3; } .small { font-size: 12px; fill: #9da7b3; white-space: pre; } .pin { font-size: 10px; fill: #8b949e; } .label { font-size: 12px; } .unit { font-size: 11px; }
 .low { text-decoration: overline; }
-.net { font-size: 12px; fill: #0a5f38; } .bus { font-size: 12px; fill: #0550ae; font-weight: bold; } .clock { font-size: 12px; fill: #b35900; font-weight: bold; } .power { font-size: 12px; fill: #6e7781; } .nc { font-size: 11px; fill: #8c959f; }
-.chip { fill: #fffbe6; stroke: #1f2328; stroke-width: 1.4; } .part { fill: #ffffff; stroke: #1f2328; }
-polyline, .wire { fill: none; stroke: #1f2328; stroke-width: 1.3; } .thick { stroke: #0550ae; stroke-width: 4; } .busbar { stroke: #0550ae; stroke-width: 7; }
+.net { font-size: 12px; fill: #7ee2a8; } .bus { font-size: 12px; fill: #6cb6ff; font-weight: bold; } .clock { font-size: 12px; fill: #ffa657; font-weight: bold; } .power { font-size: 12px; fill: #8b949e; } .nc { font-size: 11px; fill: #7d8590; }
+.chip { fill: #1c2430; stroke: #9da7b3; stroke-width: 1.4; } .part { fill: #0d1117; stroke: #9da7b3; }
+polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { stroke: #6cb6ff; stroke-width: 4; } .busbar { stroke: #6cb6ff; stroke-width: 7; }
 .arrow, .both { marker-end: url(#tip); } .both { marker-start: url(#tip); }`;
 writeFileSync(new URL('schematic.svg', import.meta.url), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
 <title>Schematic of BondiBit</title>
 <style>${style}
 </style>
 <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker></defs>
-<rect width="${W}" height="${H}" fill="#ffffff"/>
+<rect width="${W}" height="${H}" fill="#0d1117"/>
 ${out.join('\n')}
 </svg>
 `);

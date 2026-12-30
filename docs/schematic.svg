@@ -1,17 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 5212" width="1600" height="5212">
 <title>Schematic of BondiBit</title>
 <style>
-text { font: 13px Helvetica, Arial, sans-serif; fill: #1f2328; }
+text { font: 13px Helvetica, Arial, sans-serif; fill: #e6edf3; }
 .title { font-size: 26px; font-weight: bold; } .head { font-size: 19px; font-weight: bold; } .name { font-size: 14px; font-weight: bold; }
-.note { fill: #57606a; } .small { font-size: 12px; fill: #57606a; white-space: pre; } .pin { font-size: 10px; fill: #6e7781; } .label { font-size: 12px; } .unit { font-size: 11px; }
+.note { fill: #9da7b3; } .small { font-size: 12px; fill: #9da7b3; white-space: pre; } .pin { font-size: 10px; fill: #8b949e; } .label { font-size: 12px; } .unit { font-size: 11px; }
 .low { text-decoration: overline; }
-.net { font-size: 12px; fill: #0a5f38; } .bus { font-size: 12px; fill: #0550ae; font-weight: bold; } .clock { font-size: 12px; fill: #b35900; font-weight: bold; } .power { font-size: 12px; fill: #6e7781; } .nc { font-size: 11px; fill: #8c959f; }
-.chip { fill: #fffbe6; stroke: #1f2328; stroke-width: 1.4; } .part { fill: #ffffff; stroke: #1f2328; }
-polyline, .wire { fill: none; stroke: #1f2328; stroke-width: 1.3; } .thick { stroke: #0550ae; stroke-width: 4; } .busbar { stroke: #0550ae; stroke-width: 7; }
+.net { font-size: 12px; fill: #7ee2a8; } .bus { font-size: 12px; fill: #6cb6ff; font-weight: bold; } .clock { font-size: 12px; fill: #ffa657; font-weight: bold; } .power { font-size: 12px; fill: #8b949e; } .nc { font-size: 11px; fill: #7d8590; }
+.chip { fill: #1c2430; stroke: #9da7b3; stroke-width: 1.4; } .part { fill: #0d1117; stroke: #9da7b3; }
+polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { stroke: #6cb6ff; stroke-width: 4; } .busbar { stroke: #6cb6ff; stroke-width: 7; }
 .arrow, .both { marker-end: url(#tip); } .both { marker-start: url(#tip); }
 </style>
 <defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker></defs>
-<rect width="1600" height="5212" fill="#ffffff"/>
+<rect width="1600" height="5212" fill="#0d1117"/>
 <text x="40" y="46" class="title" text-anchor="start">BondiBit: a one-instruction computer in 38 chips and 2 memories</text>
 <text x="40" y="72" class="note" text-anchor="start">mem[b] -= mem[a]; if the result is &lt;= 0, jump to c.   One bit at a time, 54 cycles per instruction. Picture: NTSC, 256x240, 15 colors and black.</text>
 <text x="40" y="116" class="head" text-anchor="start">1. The CPU: how the data moves</text>
@@ -141,8 +141,15 @@ polyline, .wire { fill: none; stroke: #1f2328; stroke-width: 1.3; } .thick { str
 <polyline points="1200,1032 1324,1032" class="wire arrow"/>
 <polyline points="980,1058 1015,1058 1015,1100 1265,1100 1265,1058 1324,1058" class="wire arrow"/>
 <text x="1140" y="1094" class="small" text-anchor="middle">1 bit: brightness</text>
-<polyline points="230,870 1125,870 1125,984" class="wire arrow"/>
-<text x="1110" y="862" class="small" text-anchor="end">6 delays of the color wave</text>
+<rect x="300" y="870" width="430" height="64" rx="3" class="chip"/>
+<text x="515" y="892" class="name" text-anchor="middle">CPU</text>
+<text x="515" y="910" class="small" text-anchor="middle">U1-U19</text>
+<polyline points="395,934 395,984" class="thick arrow"/>
+<text x="405" y="964" class="small" text-anchor="start">address</text>
+<polyline points="645,940 645,984" class="thick both"/>
+<text x="655" y="964" class="small" text-anchor="start">data</text>
+<polyline points="230,840 1125,840 1125,984" class="wire arrow"/>
+<text x="1110" y="832" class="small" text-anchor="end">6 delays of the color wave</text>
 <polyline points="135,1074 135,1160 294,1160" class="wire arrow"/>
 <polyline points="490,1160 1445,1160 1445,1080" class="wire arrow"/>
 <text x="40" y="1222" class="note" text-anchor="start">The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.</text>
