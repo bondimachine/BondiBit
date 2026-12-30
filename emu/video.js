@@ -1,10 +1,10 @@
 // The video hardware: tiles, sprites and palettes, following the NES color rules.
 
 export const WIDTH = 256, HEIGHT = 240;
-export const TILES = 0x8000;        // 512 tiles x 8 rows; 256 background, then 256 sprite
-export const MAP = 0x9000;          // 32 x 30 words: tile + 256 * palette
-export const SPRITES = 0x9400;      // 64 x (y, x, tile + 256 * palette, flip)
-export const PALETTES = 0x9500;     // 4 background palettes, then 4 sprite palettes
+export const TILES = 0xe000;        // 512 tiles x 8 rows; 256 background, then 256 sprite
+export const MAP = 0xf000;          // 32 x 30 words: tile + 256 * palette
+export const SPRITES = 0xf400;      // 64 x (y, x, tile + 256 * palette, flip)
+export const PALETTES = 0xf500;     // 4 background palettes, then 4 sprite palettes
 export const SPRITES_PER_LINE = 8;
 
 // The 64 NES color codes as RGB

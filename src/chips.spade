@@ -1,0 +1,138 @@
+//! The chips of the 74HC family used by the CPU, one entity per package.
+//!
+//! Pins keep the names of the datasheets, with `_n` for the active-low ones. In arrays, pin A (or
+//! 0, or 1) comes first. A three-state output is an `Option`: `None` is high impedance.
+
+use std::conv::concat_arrays;
+
+#[no_mangle(all)]
+unsafe extern entity async_register<#uint N>(
+    clk: clock,
+    set_n: bool,
+    clear_n: bool,
+    d: [bool; N],
+    q: inv [bool; N],
+);
+
+entity register<#uint N>(clk: bool, set_n: bool, clear_n: bool, d: [bool; N]) -> [bool; N] {
+    let (q, q_inv) = port();
+    let _ = unsafe { inst async_register::<N>(clk.as_clock(), set_n, clear_n, d, q_inv) };
+    q
+}
+
+/// Quad 2-input NAND
+pub entity hc00(a: [bool; 4], b: [bool; 4]) -> [bool; 4] {
+    [!(a[0] && b[0]), !(a[1] && b[1]), !(a[2] && b[2]), !(a[3] && b[3])]
+}
+
+/// Quad 2-input NOR
+pub entity hc02(a: [bool; 4], b: [bool; 4]) -> [bool; 4] {
+    [!(a[0] || b[0]), !(a[1] || b[1]), !(a[2] || b[2]), !(a[3] || b[3])]
+}
+
+/// Hex Schmitt-trigger inverter
+pub entity hc14(a: [bool; 6]) -> [bool; 6] {
+    [!a[0], !a[1], !a[2], !a[3], !a[4], !a[5]]
+}
+
+/// Quad 2-input OR
+pub entity hc32(a: [bool; 4], b: [bool; 4]) -> [bool; 4] {
+    [a[0] || b[0], a[1] || b[1], a[2] || b[2], a[3] || b[3]]
+}
+
+/// Quad 2-input XOR
+pub entity hc86(a: [bool; 4], b: [bool; 4]) -> [bool; 4] {
+    [a[0] ^^ b[0], a[1] ^^ b[1], a[2] ^^ b[2], a[3] ^^ b[3]]
+}
+
+pub struct FlipFlops {
+    q: [bool; 2],
+    q_n: [bool; 2],
+}
+
+/// Dual D flip-flop with preset and clear
+pub entity hc74(clk: [bool; 2], pre_n: [bool; 2], clr_n: [bool; 2], d: [bool; 2]) -> FlipFlops {
+    let q0 = inst register(clk[0], pre_n[0], clr_n[0], [d[0]]);
+    let q1 = inst register(clk[1], pre_n[1], clr_n[1], [d[1]]);
+    FlipFlops { q: [q0[0], q1[0]], q_n: [!q0[0], !q1[0]] }
+}
+
+/// Dual 2-to-4 decoder, with active-low outputs
+pub entity hc139(g_n: [bool; 2], a: [bool; 2], b: [bool; 2]) -> [[bool; 4]; 2] {
+    [decode(g_n[0], a[0], b[0]), decode(g_n[1], a[1], b[1])]
+}
+
+fn decode(g_n: bool, a: bool, b: bool) -> [bool; 4] {
+    [g_n || a || b, g_n || !a || b, g_n || a || !b, g_n || !a || !b]
+}
+
+/// 8-to-1 selector. Only the output Y is modeled.
+pub entity hc151(g_n: bool, select: [bool; 3], d: [bool; 8]) -> bool {
+    !g_n && d[select.to_uint()]
+}
+
+/// Dual 4-to-1 selector, with common select pins
+pub entity hc153(g_n: [bool; 2], a: bool, b: bool, c: [[bool; 4]; 2]) -> [bool; 2] {
+    let select = [a, b].to_uint();
+    [!g_n[0] && c[0][select], !g_n[1] && c[1][select]]
+}
+
+pub struct Count {
+    q: [bool; 4],
+    rco: bool,
+}
+
+/// 4-bit counter, with synchronous load and asynchronous clear
+pub entity hc161(
+    clk: bool,
+    clr_n: bool,
+    load_n: bool,
+    enp: bool,
+    ent: bool,
+    d: [bool; 4],
+) -> Count {
+    decl q;
+    let next = if !load_n {
+        d
+    } else if enp && ent {
+        let sum: uint<4> = trunc(q.to_uint() + 1);
+        sum.to_bits()
+    } else {
+        q
+    };
+    let q: [bool; 4] = inst register(clk, true, clr_n, next);
+    Count { q: q, rco: ent && q[0] && q[1] && q[2] && q[3] }
+}
+
+pub struct Sum {
+    s: [bool; 4],
+    c4: bool,
+}
+
+/// 4-bit adder
+pub entity hc283(a: [bool; 4], b: [bool; 4], c0: bool) -> Sum {
+    let ab: uint<5> = a.to_uint() + b.to_uint();
+    let total: uint<5> = trunc(ab + if c0 { 1 } else { 0 });
+    let bits = total.to_bits();
+    Sum { s: bits[0..4], c4: bits[4] }
+}
+
+/// 8-bit register, with three-state outputs
+pub entity hc574(clk: bool, oe_n: bool, d: [bool; 8]) -> Option<[bool; 8]> {
+    let q = inst register(clk, true, true, d);
+    if oe_n { None } else { Some(q) }
+}
+
+pub struct Shifted {
+    q: Option<[bool; 8]>,
+    qh_serial: bool,
+}
+
+/// 8-bit shift register from A to H, followed by an output register with three-state outputs
+pub entity hc595(ser: bool, srclk: bool, srclr_n: bool, rclk: bool, oe_n: bool) -> Shifted {
+    decl shifted;
+    let shifted: [bool; 8] =
+        inst register(srclk, true, srclr_n, [ser] `concat_arrays` shifted[0..7]);
+    let q = inst register(rclk, true, true, shifted);
+    Shifted { q: if oe_n { None } else { Some(q) }, qh_serial: shifted[7] }
+}

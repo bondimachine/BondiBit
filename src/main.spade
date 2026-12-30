@@ -1,83 +1,164 @@
 //! The one-instruction CPU: mem[b] -= mem[a]; if the result is <= 0 (signed), jump to c.
 //!
-//! Words and addresses are 16 bits. The memory is outside, with a single port and registered
-//! reads: the word at `addr` arrives in `rdata` on the next cycle.
+//! It is a wiring diagram: every `inst` is a 74HC chip and there is no other logic. It works on
+//! one bit at a time. Words and word addresses are 16 bits, but the memory is an asynchronous
+//! 8-bit RAM of 128 KB, with the low byte of each word first.
 //!
-//! Each instruction takes 6 cycles, one memory access each:
+//! `count` walks through each word. Its top bit is the lowest address line, so it picks the
+//! byte, and the other three pick the bit. As the address keeps still meanwhile, no register is
+//! needed for mem[b]. Steps that move whole bytes only need the two values 0 and 8.
 //!
-//!   state   rdata    access
-//!   GotA    a        read mem[a]
-//!   ReadB            read b
-//!   GotB    b        read mem[b]
-//!   Write   mem[b]   write mem[b] - mem[a]
-//!   ReadC            read c
-//!   GotC    c        read a of the next instruction
+//!   step        cycles   word     work
+//!   10 FetchA        2   pc       target = a
+//!   11 ReadA        16   target   operand = mem[a];           pc += 1
+//!   12 FetchB        2   pc       target = b
+//!   13 Subtract     16   target   operand = mem[b] - operand; pc += 1
+//!   14 Write         2   target   mem[b] = operand
+//!   15 ReadC        16   pc       pc = c to jump, or pc + 1
+//!
+//! The numbers of the steps save decoding: the lowest bit means "one bit at a time", and
+//! the counter gives a carry after the last one.
+//!
+//! The counters use a clock two inverters late, so what they control is still in place when the
+//! other chips see the clock rise.
 
-enum State {
-    Start,
-    GotA,
-    ReadB,
-    GotB,
-    Write,
-    ReadC,
-    GotC,
+mod chips;
+
+use chips::hc00;
+use chips::hc02;
+use chips::hc14;
+use chips::hc32;
+use chips::hc74;
+use chips::hc86;
+use chips::hc139;
+use chips::hc151;
+use chips::hc153;
+use chips::hc161;
+use chips::hc283;
+use chips::hc574;
+use chips::hc595;
+
+// Chips sharing a bus: whoever is not in high impedance drives it
+fn bus(x: Option<[bool; 8]>, y: Option<[bool; 8]>) -> [bool; 8] {
+    x.unwrap_or(y.unwrap_or([true; 8]))
+}
+
+// The outputs A-H of a shift register that takes the lowest bit first, as a byte
+fn reversed(x: Option<[bool; 8]>) -> Option<[bool; 8]> {
+    match x {
+        Some(q) => Some([q[7], q[6], q[5], q[4], q[3], q[2], q[1], q[0]]),
+        None => None,
+    }
 }
 
 #[no_mangle(all)]
 entity subleq(
-    clk: clock,
-    rst: bool,
-    rdata: uint<16>,
-    addr: inv uint<16>,
-    wdata: inv uint<16>,
-    we: inv bool,
+    clk: bool,
+    rst_n: bool,
+    // Data bus: what the RAM drives, and what the CPU drives while `ram_oe_n` is high
+    data_in: uint<8>,
+    data_out: inv uint<8>,
+    addr: inv uint<17>,
+    ram_oe_n: inv bool,
+    ram_we_n: inv bool,
 ) {
-    reg(clk) state reset(rst: State::Start) = match state {
-        State::Start => State::GotA,
-        State::GotA => State::ReadB,
-        State::ReadB => State::GotB,
-        State::GotB => State::Write,
-        State::Write => State::ReadC,
-        State::ReadC => State::GotC,
-        State::GotC => State::GotA,
-    };
+    let low = false;
+    let high = true;
+    decl inverters, nands, nors, ors, xors, step, count, sum, carries, jumps, picked;
+    decl operand_low, operand_high, pc_low;
 
-    // mem[a], and the address b
-    reg(clk) operand: uint<16> = match state {
-        State::ReadB => rdata,
-        _ => operand,
-    };
-    reg(clk) target: uint<16> = match state {
-        State::GotB => rdata,
-        _ => target,
-    };
+    // ---- Names for the outputs of the gates
+    let rst = inverters[0];
+    let clean_rst_n = inverters[1];
+    let late_clk = inverters[3];
+    let not_q1 = inverters[4];
+    let write_n = inverters[5];
 
-    let result: uint<16> = trunc(rdata - operand);
-    reg(clk) jump: bool = match state {
-        State::Write => result == 0 || result >= 0x8000,
-        _ => jump,
-    };
+    let not_c = nands[0];          // low in Write and ReadC
+    let not_fetch = nands[1];
+    let subtrahend = nands[2];     // the inverted operand while subtracting, or high
 
-    decl pc;
-    let following: uint<16> = trunc(pc + 1);
-    let next_pc = match state {
-        State::GotA => following,
-        State::GotB => following,
-        State::GotC => if jump { rdata } else { following },
-        _ => pc,
-    };
-    reg(clk) pc: uint<16> reset(rst: 0) = next_pc;
+    let rclk = nors[0];            // rises halfway through each cycle that moves bytes
+    let step_load_n = nors[1];
+    let jumping = nors[2];
+    let write = nors[3];
 
-    set addr = match state {
-        State::GotA => rdata,
-        State::GotB => rdata,
-        State::Write => target,
-        State::GotC => next_pc,
-        _ => pc,
-    };
-    set wdata = result;
-    set we = match state {
-        State::Write => !rst,
-        _ => false,
-    };
+    let step_ent = ors[0];
+    let srclk = ors[1];            // the clock, only while working bit by bit
+    let we_n = ors[2];
+    let jump_clk = ors[3];         // srclk, only while subtracting
+
+    let not_serial = xors[0];
+    let pc_oe_n = xors[1];
+    let target_oe_n = xors[2];
+    let not_high_byte = xors[3];
+
+    // ---- Control
+    let serial = step.q[0];
+    let high_byte = count.q[3];
+    let last = count.rco;
+
+    // One bit at a time it counts 0-15; otherwise it loads 8 and then 0
+    let count = inst hc161(late_clk, clean_rst_n, serial, high, high, [low, low, low, not_high_byte]);
+    // Counts from 10 to 15, one step when `count` is done with each word
+    let step = inst hc161(late_clk, high, step_load_n, high_byte, step_ent, [low, high, low, high]);
+
+    let inverters = inst hc14([rst_n, rst, clk, inverters[2], step.q[1], write]);
+    let nands = inst hc00(
+        [step.q[1], not_serial, not_q1, high],
+        [step.q[2], not_c, operand_low.qh_serial, high],
+    );
+    let nors = inst hc02(
+        [clk, step.rco, not_c, serial],
+        [serial, rst, jumps.q_n[0], not_c],
+    );
+    let ors = inst hc32(
+        [not_serial, clk, clk, srclk],
+        [last, not_serial, write_n, step.q[1]],
+    );
+    let xors = inst hc86(
+        [serial, not_serial, pc_oe_n, high_byte],
+        [high, not_c, high, high],
+    );
+    // Half 1 loads each byte of the target; half 2 puts each byte of the operand on the bus
+    let decoded = inst hc139([clk, write_n], [high_byte, high_byte], [not_fetch, low]);
+
+    // ---- One-bit arithmetic: memory - operand in bits 0-1, pc + 1 in bits 2-3
+    let from_ram = if write { None } else { Some(data_in.to_bits()) };
+    let data = bus(reversed(operand_low.q), reversed(operand_high.q).or_else(from_ram));
+    let memory_bit = inst hc151(low, count.q[0..3], data);
+    let sum = inst hc283(
+        [memory_bit, low, pc_low.qh_serial, low],
+        [subtrahend, low, carries.q[1], low],
+        carries.q[0],
+    );
+    let difference = sum.s[0];
+    let carries = inst hc74([srclk, srclk], [serial, serial], [high, high], [sum.s[1], sum.s[3]]);
+
+    // The jump starts high, and means "all zero so far" until the last bit, the sign
+    let picked = inst hc153(
+        [low, low],
+        difference,
+        jumping,
+        [[jumps.q[0], last, jumps.q[0], last], [sum.s[2], sum.s[2], low, high]],
+    );
+    let jumps = inst hc74([jump_clk, high], [step.q[2], high], [high, high], [picked[0], high]);
+
+    // ---- Registers
+    let operand_high = inst hc595(difference, srclk, high, rclk, decoded[1][1]);
+    let operand_low = inst hc595(operand_high.qh_serial, srclk, high, rclk, decoded[1][0]);
+    let pc_high = inst hc595(picked[1], srclk, clean_rst_n, rclk, pc_oe_n);
+    let pc_low = inst hc595(pc_high.qh_serial, srclk, clean_rst_n, rclk, pc_oe_n);
+    let target_low = inst hc574(decoded[0][0], target_oe_n, data);
+    let target_high = inst hc574(decoded[0][1], target_oe_n, data);
+
+    // ---- Memory
+    set addr = (
+        [high_byte]
+            `std::conv::concat_arrays` bus(reversed(pc_low.q), target_low)
+            `std::conv::concat_arrays` bus(reversed(pc_high.q), target_high)
+    ).to_uint();
+    set data_out = data.to_uint();
+    set ram_oe_n = write;
+    set ram_we_n = we_n;
 }

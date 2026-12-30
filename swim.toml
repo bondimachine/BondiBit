@@ -1,1 +1,3 @@
 name = "bondibit"
+
+verilog.sources = ["src/async_register.v"]

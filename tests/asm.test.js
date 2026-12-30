@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assemble } from '../emu/asm.js';
-import { Machine, FRAME } from '../emu/machine.js';
+import { Machine, FRAME, PROGRAM } from '../emu/machine.js';
+import { buildRom } from '../emu/rom.js';
 
 // Runs until the program reaches `end`, then lets the test look at variables by name.
 function run(source, limit = 100000) {
-  const { image, symbols } = assemble(source + '\nend: JMP end');
-  const m = new Machine(image);
+  const program = assemble(source + '\nend: JMP end'), { symbols } = program;
+  const m = new Machine(buildRom(program));
   for (let n = 0; m.pc !== symbols.get('end'); n++) {
     assert.ok(n < limit, 'program did not finish');
     m.step();
@@ -104,7 +105,8 @@ test('mistakes are reported with their line', () => {
 
 test('the frame number and buttons cannot be overwritten', () => {
   const { image } = assemble(`CLR ${FRAME}\nCLR ${FRAME + 1}\nend: JMP end`);
-  const m = new Machine(image, 6);
+  const m = new Machine(image, PROGRAM + 6);
+  m.pc = PROGRAM;
   m.runFrame(new Set(['A', 'RIGHT']));
   assert.equal(m.mem[FRAME], 1);
   assert.deepEqual([...m.mem.slice(FRAME + 1, FRAME + 9)], [1, 0, 0, 0, 0, 0, 0, 1]);
@@ -113,6 +115,7 @@ test('the frame number and buttons cannot be overwritten', () => {
 
 test('a frame stops at its instruction budget', () => {
   const m = new Machine(assemble('loop: JMP loop').image);
+  m.pc = PROGRAM;
   m.runFrame();
   assert.equal(m.used, 70000);
   assert.ok(m.overran);

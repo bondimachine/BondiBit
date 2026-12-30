@@ -1,5 +1,8 @@
 // Assembler. Every macro expands to SUBLEQ triples and nothing else. See README.md.
 
+import { PROGRAM, DEVICES } from './machine.js';
+import { TILES } from './video.js';
+
 const Z = '%z', T = '%t', N = '%n'; // always-zero cell and two scratch cells
 
 export function assemble(source, files = {}) {
@@ -7,7 +10,7 @@ export function assemble(source, files = {}) {
   const used = new Uint8Array(0x10000);
   const symbols = new Map(), equs = new Map(), consts = new Map(), legend = new Map();
   const fixups = [];
-  let pc = 0, line = 0, sub = null, unique = 0, instructions = 0;
+  let pc = PROGRAM, line = 0, sub = null, unique = 0, instructions = 0;
 
   const fail = msg => { throw new SyntaxError(`line ${line}: ${msg}`); };
   const scoped = name => name.startsWith('@') ? `${sub ?? ''}${name}` : name;
@@ -157,7 +160,7 @@ export function assemble(source, files = {}) {
       const text = files[unquote(args)] ?? fail(`missing file ${args}`);
       for (const { name, tile, rows, sprite } of parseGraphics(text)) {
         if (name) define(name, tile);
-        pc = 0x8000 + (sprite ? 2048 : 0) + tile * 8;
+        pc = TILES + (sprite ? 2048 : 0) + tile * 8;
         rows.forEach(emit);
       }
     },
@@ -177,7 +180,7 @@ export function assemble(source, files = {}) {
   });
 
   // Fill in operands; each distinct #constant gets one cell after the program.
-  pc = used.findIndex((u, i) => !u && i >= Math.max(0, used.subarray(0, 0x8000).lastIndexOf(1)));
+  pc = Math.max(PROGRAM, used.subarray(0, DEVICES).lastIndexOf(1) + 1);
   for (const cell of [Z, T, N]) { define(cell, pc); emit(0); }
   for (const [at, expr, from, scope] of fixups.slice()) {
     line = from;
@@ -186,8 +189,16 @@ export function assemble(source, files = {}) {
     if (!consts.has(value)) { consts.set(value, pc); emit(value); }
     image[at] = consts.get(value);
   }
-  if (pc > 0x8000) fail('program runs into video memory');
-  return { image, symbols, instructions, size: pc };
+  if (pc > DEVICES) fail('program runs into the devices');
+
+  // The parts of memory in use, joining those with small gaps between them
+  const blocks = [];
+  for (let at = used.indexOf(1), end; at >= 0; at = used.indexOf(1, end)) {
+    end = at + 1;
+    for (let i = end; i < used.length && i < end + 32; i++) if (used[i]) end = i + 1;
+    blocks.push({ at, words: image.slice(at, end) });
+  }
+  return { image, blocks, symbols, instructions, end: pc, size: pc - PROGRAM };
 }
 
 // Graphics file:  "bg NAME" or "sprite NAME" followed by rows of pixels: one 8x8 tile, or any

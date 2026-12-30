@@ -16,9 +16,9 @@
 .equ BTN_DOWN   0xFF06
 .equ BTN_LEFT   0xFF07
 .equ BTN_RIGHT  0xFF08
-.equ MAP        0x9000
-.equ SPRITES    0x9400
-.equ PALETTES   0x9500
+.equ MAP        0xF000
+.equ SPRITES    0xF400
+.equ PALETTES   0xF500
 
 ; Grid cells: only solid ones are positive, so one instruction tells them apart
 .equ SPRING 3

@@ -21,6 +21,7 @@
 <p id="error" role="alert"></p>
 <script type="module">
 import { assemble } from './asm.js';
+import { buildRom } from './rom.js';
 import { Machine, FRAME_BUDGET } from './machine.js';
 import { render, COLORS } from './video.js';
 
@@ -34,9 +35,9 @@ const read = async name => {
 };
 
 try {
-  const { image, symbols, instructions } =
-    assemble(await read('game.sq'), { 'graphics.txt': await read('graphics.txt') });
-  const machine = new Machine(image, symbols.get('idle'));
+  const program = assemble(await read('game.sq'), { 'graphics.txt': await read('graphics.txt') });
+  const { symbols, instructions } = program;
+  const machine = new Machine(buildRom(program), symbols.get('idle'));
   const context = el('screen').getContext('2d');
   const picture = context.createImageData(256, 240);
   const rgba = new Uint32Array(picture.data.buffer);

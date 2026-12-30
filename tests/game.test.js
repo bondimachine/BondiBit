@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SPRITES } from '../emu/video.js';
 import { Player, STATE } from './player.js';
 
 const FLOOR = 11 * 256;
@@ -203,7 +204,7 @@ test('the bonus counts down by 100 and stops at zero', () => {
 
 test('the Bottle comes to the door once all the fruit is collected, and they meet', () => {
   const p = new Player(); p.start();
-  const spriteAt = slot => [...p.m.mem.slice(0x9400 + slot * 4, 0x9402 + slot * 4)];
+  const spriteAt = slot => [...p.m.mem.slice(SPRITES + slot * 4, SPRITES + slot * 4 + 2)];
   p.place(5, 5); p.place(13, 8);
   assert.equal(spriteAt(12)[0], 240, 'hidden while fruit is left');
   p.place(2, 10);

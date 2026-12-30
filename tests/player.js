@@ -1,5 +1,6 @@
 // Drives the game through its buttons, and searches for button sequences that reach a goal.
-import { Machine } from '../emu/machine.js';
+import { Machine, PROGRAM, FRAME } from '../emu/machine.js';
+import { MAP } from '../emu/video.js';
 import { buildGame } from '../emu/build.js';
 
 export const STATE = { TITLE: 0, LOADING: 1, PLAY: 2, PAUSED: 3, HIT: 4, CLEARED: 5, ENDED: 6 };
@@ -7,7 +8,11 @@ const game = buildGame();
 
 export class Player {
   constructor() {
-    this.m = new Machine(game.image, game.symbols.get('idle'));
+    // The RAM starts with garbage, as in a real machine
+    this.m = new Machine(Uint16Array.from({ length: 0x10000 }, (_, i) => i * 40503), game.symbols.get('idle'));
+    this.m.mem.set(game.rom);
+    this.bootFrames = 0;
+    do { this.m.runFrame(); this.bootFrames++; } while (this.m.overran && this.bootFrames < 100);
     this.peak = 0;        // most instructions used by any single frame
     this.peakPlay = 0;    // the same, only while playing
     this.overruns = 0;
@@ -18,7 +23,7 @@ export class Player {
   put(name, value) { this.m.mem[this.address(name)] = value; }
   get state() { return this.get('state'); }
   text(row) {
-    const tiles = [...this.m.mem.slice(0x9000 + row * 32, 0x9020 + row * 32)];
+    const tiles = [...this.m.mem.slice(MAP + row * 32, MAP + row * 32 + 32)];
     return String.fromCharCode(...tiles.map(t => t < 128 ? t : 32)).trim();   // letters only
   }
   frame(...buttons) {
@@ -41,11 +46,11 @@ export class Player {
   // Snapshots skip the graphics and the unused memory, which never change.
   save() {
     const { mem, pc } = this.m;
-    return { pc, code: mem.slice(0, game.size), video: mem.slice(0x9000, 0x9520), io: mem.slice(0xff00, 0xff09) };
+    return { pc, code: mem.slice(PROGRAM, game.end), video: mem.slice(MAP, MAP + 0x520), io: mem.slice(FRAME, FRAME + 9) };
   }
   restore({ pc, code, video, io }) {
     this.m.pc = pc;
-    this.m.mem.set(code, 0); this.m.mem.set(video, 0x9000); this.m.mem.set(io, 0xff00);
+    this.m.mem.set(code, PROGRAM); this.m.mem.set(video, MAP); this.m.mem.set(io, FRAME);
   }
 
   // Breadth-first search over 8-frame moves. Leaves the machine at the goal.
