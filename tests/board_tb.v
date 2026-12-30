@@ -5,13 +5,14 @@ module tb;
   real half; integer stop, limit, log, i, c, starts = 0, flips = 0;
   board u(master, power_n, rst_n, 1'b0, 1'b1, 1'b1, 1'b1, 1'b1, 1'b1, 1'b0);   // A and RIGHT are down
   wire wave = u.WAVE;
-  real rise = 0, burst = 0;
+  real rise = 0, burst = 0, reference = 0;
   wire [15:0] word = {u.A16, u.A15, u.A14, u.A13, u.A12, u.A11, u.A10, u.A9, u.A8, u.A7, u.A6, u.A5, u.A4, u.A3, u.A2, u.A1};
   wire fetch = {u.STEP2, u.STEP1, u.SERIAL, u.A0} == 4'b0100;   // the first cycle of an instruction
   always #(half) master = !master;
   always @(u.FRAME) starts = starts + 1;
   always @(u.SOUND) flips = flips + 1;
   always @(posedge wave) rise = $realtime;
+  always @(posedge u.BURST) reference = $realtime - burst;   // how late the burst is
   always @(posedge u.R0) burst = $realtime;
   initial begin
     i = $value$plusargs("half=%f", half); i = $value$plusargs("stop=%d", stop); i = $value$plusargs("limit=%d", limit);
@@ -31,7 +32,7 @@ module tb;
       force u.P0 = c[0]; force u.P1 = c[1]; force u.P2 = c[2];
       #1000 @(posedge u.R0) #(half * 11);
       if ($realtime - rise > half * 14) $fwrite(log, "%b\n", wave);
-      else $fwrite(log, "%0.2f\n", (burst - rise) / half);
+      else $fwrite(log, "%0.2f\n", (burst + reference - rise) / half);
     end
     $fclose(log); $finish;
   end

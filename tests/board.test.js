@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { boardVerilog } from './board.js';
-import { WAVES } from '../docs/netlist.js';
+import { WAVES, HC_IS_ENOUGH } from '../docs/netlist.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
 import { Machine, HIDDEN, CYCLES } from '../emu/machine.js';
@@ -44,8 +44,15 @@ const source = note => `
   tone: .word -(${note}*256+77)
   hush: .word 0`;
 
-// stretch: how much slower than typical 74HC the chips are. half: half a period of MASTER, in ns.
-async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0, note = 20 }) {
+// The registers whose data moved too close to the clock, with the most ns that were missing
+function tooClose(output) {
+  const worst = {};
+  for (const [, kind, at, ns] of output.matchAll(/^(EARLY|LATE) tb\.u\.(\S+) (\S+)$/gm)) worst[`${kind} ${at}`] = Math.max(worst[`${kind} ${at}`] ?? 0, Number(ns));
+  return worst;
+}
+
+// stretch: how much slower than their column of tests/timing.js the chips are. half: half a period of MASTER, in ns.
+async function simulate({ stretch = 1, half = 23.28, rom, ram, chips, seed = 0, note = 20 }) {
   const dir = mkdtempSync(join(tmpdir(), 'bondibit-board-'));
   after(() => rmSync(dir, { recursive: true, force: true }));
   let s = 99;
@@ -56,7 +63,7 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0, note = 
   image[0xc000 + 7] = 0x0202;
   for (const [name, from] of [['rom', 0], ['ram', 0x8000]])
     writeFileSync(join(dir, `${name}.hex`), Array.from(image.slice(from, from + 0x8000), w => `${(w & 255).toString(16)} ${(w >> 8).toString(16)}`).join('\n'));
-  writeFileSync(join(dir, 'board.v'), boardVerilog({ rom, ram }));
+  writeFileSync(join(dir, 'board.v'), boardVerilog({ rom, ram, chips }));
 
   const m = new Machine(image), end = program.symbols.get('end');
   m.nextFrame(new Set(['A', 'RIGHT']));
@@ -65,7 +72,7 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0, note = 
 
   await run('iverilog', ['-g2012', `-DF=${stretch}`, `-DSEED=${seed}`, '-o', join(dir, 'sim'), join(import.meta.dirname, 'chips.v'),
     join(dir, 'board.v'), join(import.meta.dirname, 'board_tb.v')]);
-  await run('vvp', ['-n', 'sim', `+stop=${end}`, `+half=${half}`, `+limit=${count * CYCLES + 200}`], { cwd: dir });
+  const { stdout } = await run('vvp', ['-n', 'sim', `+stop=${end}`, `+half=${half}`, `+limit=${count * CYCLES + 200}`], { cwd: dir, maxBuffer: 1 << 28 });
 
   const log = readFileSync(join(dir, 'log.txt'), 'utf8').trim().split('\n');
   assert.ok(Math.abs(log[0] - count * CYCLES) <= 1, `${log[0]} cycles, not ${count * CYCLES}`);
@@ -87,14 +94,16 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0, note = 
   assert.equal(m.note, note);
   const flips = Number(log[2 + LINE_CYCLES * LINES]), wanted = note ? 3 * LINES / (note + 1) : 0;
   assert.ok(Math.abs(flips - wanted) <= 1, `SOUND changes ${flips} times in a frame, not ${wanted}`);
-  return { pixels, waves: log.slice(-8) };
+  return { pixels, waves: log.slice(-8), close: tooClose(stdout) };
 }
 
+const parts = (fast, hc) => ref => (HC_IS_ENOUGH.includes(ref) ? hc : fast);
 const widths = (line, k) => line.map(p => p[k]).join('').split('1').filter(Boolean).map(r => r.length);
 
 describe('the board', { skip, concurrency: true }, () => {
-  test('runs at full speed with typical chips and a 55 ns ROM', async t => {
-    const { pixels, waves } = await simulate({});
+  test('runs with the chosen parts at their slowest and a 55 ns ROM', async t => {
+    const { pixels, waves, close } = await simulate({ rom: 55, chips: parts('fast', 'slow') });
+    assert.deepEqual(close, {}, 'the data always comes in time');
     const lines = Array.from({ length: LINES }, (_, i) => pixels.slice(i * LINE_CYCLES, (i + 1) * LINE_CYCLES));
     const sync = lines.map(l => l.filter(p => p[1] === '0').length);
     assert.deepEqual([...new Set(sync.slice(5))], [24], 'one 4.5 us pulse in each line');
@@ -107,6 +116,9 @@ describe('the board', { skip, concurrency: true }, () => {
     });
     t.diagnostic(`waves ${waves.join(' ')}`);
   });
-  test('starts well from any state of its flip-flops', () => simulate({ seed: 3, note: 0 }));
-  test('runs at half speed with chips 1.8 times slower', () => simulate({ stretch: 1.8, half: 46.56, rom: 70, ram: 25 }));
+  test('runs from any state of its flip-flops, with some parts at their fastest and the others at their slowest', async () => {
+    const { close } = await simulate({ seed: 3, note: 0, chips: parts('quickFast', 'slow') });
+    assert.deepEqual(close, {});
+  });
+  test('runs at half speed with typical 74HC and a 70 ns ROM', () => simulate({ half: 46.56, rom: 70 }));
 });

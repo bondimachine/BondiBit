@@ -169,5 +169,15 @@ export const MEMORIES = [
 export const VIDEO_INPUTS = ['MASTER', 'POWER_N', ...BUTTON_PINS];
 // Resistors from each net to the video output, which the TV loads with 75 ohms
 export const MIXER = [['CSYNC_N', 'sync', 910], ['BURST', 'burst', 1000], ['P3', 'brightness', 1000], ['WAVE', 'color', 560]];
+// 74HC is too slow for most of the chips, so those are of faster families with the same pins. ACT
+// ones read the memories, whose high level may be too low for the rest.
+export const FASTER = { '74HC00': '74AC00', '74HC02': '74AHC02', '74HC10': '74AC10', '74HC14': '74AC14', '74HC20': '74AC20',
+  '74HC27': '74LV27A', '74HC32': '74AHC32', '74HC86': '74AC86', '74HC74': '74AC74', '74HC139': '74AC139', '74HC151': '74ACT151',
+  '74HC153': '74AC153', '74HC157': '74AHC157', '74HC161': '74AC161', '74HC175': '74AC175', '74HC251': '74AC251',
+  '74HC283': '74AC283', '74HC574': '74ACT574', '74HC595': '74AHC595', '74HC4040': '74LV4040A' };
+// The color wave and the burst, of U31 and U32, must take about the same, or all the tints change
+export const HC_IS_ENOUGH = ['U23', 'U33', 'U34', 'U36', 'U38', 'U41', 'U42', 'U43'];
+export const part = (ref, type) => (HC_IS_ENOUGH.includes(ref) ? type : FASTER[type]);
+
 // To the audio input: a resistor in series, one to ground, and a capacitor
 export const AUDIO = { net: 'SOUND', series: '10K', ground: '1K', capacitor: '1 uF' };

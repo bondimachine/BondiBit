@@ -1,6 +1,6 @@
 // Draws docs/schematic.svg from docs/netlist.js:  npm run schematic
 import { writeFileSync } from 'node:fs';
-import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO } from './netlist.js';
+import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, part } from './netlist.js';
 
 const W = 1600, out = [];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -20,7 +20,9 @@ text(40, 116, '1. The CPU: how the data moves', 'head');
 const block = (x, y, w, h, title, lines, cls) => {
   box(x, y, w, h, cls);
   text(x + w / 2, y + 22, title, 'name', 'middle');
-  lines.forEach((l, i) => text(x + w / 2, y + 40 + i * 16, l, 'small', 'middle'));
+  // "U5, U6: 2 x 74HC574" becomes the part those really are
+  const real = l => l.replace(/^(U\d+)(.*?)(74HC\d+)/, (_, ref, between, type) => ref + between + part(ref, type));
+  lines.forEach((l, i) => text(x + w / 2, y + 40 + i * 16, real(l), 'small', 'middle'));
 };
 const busbar = (y, label) => { line([[40, y], [1560, y]], 'busbar'); text(44, y - 8, label, 'bus'); };
 busbar(160, 'Address bus: A1-A16, and A0 from the bit counter');
@@ -101,7 +103,7 @@ function chip(col, y, c) {
   const p = PACKAGES[c.type], x = 40 + col * CELL + 115;
   const inputs = p.in, outputs = p.out;
   const n = Math.max(inputs.length, outputs.length), h = n * STEP + 14;
-  text(x + BODY / 2, y - 24, `${c.ref}  ${c.type}`, 'name', 'middle');
+  text(x + BODY / 2, y - 24, `${c.ref}  ${part(c.ref, c.type)}`, 'name', 'middle');
   text(x + BODY / 2, y - 8, c.note, 'small', 'middle');
   box(x, y, BODY, h);
   inputs.forEach(([label, number], i) => {
@@ -152,7 +154,7 @@ function gates(list) {
   let tallest = 0;
   list.forEach((ref, col) => {
     const c = byRef.get(ref), x = 40 + col * 1560 / list.length, units = PACKAGES[c.type].units, inputs = units[0].length - 1, step = Math.max(62, inputs * 17 + 22);
-    text(x, y + 22, `${ref}  ${c.type}`, 'name'); text(x, y + 38, c.note, 'small');
+    text(x, y + 22, `${ref}  ${part(ref, c.type)}`, 'name'); text(x, y + 38, c.note, 'small');
     c.nets.forEach((nets, u) => gate(x + 116, y + 64 + Math.max(0, inputs * 17 - 50) / 2 + u * step, ref, c.type, u, units[u], nets));
     tallest = Math.max(tallest, units.length * step);
   });

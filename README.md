@@ -93,7 +93,8 @@ its datasheet.
 **[Schematic](docs/schematic.svg)**, with every connection and pin number. It is drawn from
 `docs/netlist.js` by `npm run schematic`, and the tests run programs on that same list.
 
-The models in `src/` have no delays.
+The models in `src/` have no delays. 74HC is the name of each chip here, but a real one needs faster
+families: see below.
 
 The memory is outside the CPU: asynchronous and of 8 bits, with the low byte of each word first.
 Programs still see 16-bit words. An instruction makes 6 accesses in 54 cycles: read `a` (2),
@@ -125,18 +126,29 @@ One 21.477 MHz oscillator gives everything: divided by 4, the pixels and the CPU
 Three flip-flops in a ring give the color wave with 6 different delays, and each color picks one.
 Resistors add it to the brightness, the sync and the burst.
 
-`tests/board.test.js` simulates every chip with its delay. It runs a program and compares the
-memory, all the pixels of a frame and the note with the emulator. The delays are typical 74HC values at 5 V,
-written from memory: check them against the datasheets. With them:
+`tests/board.test.js` simulates every chip with the delays of the datasheets of Texas Instruments,
+listed in `tests/timing.js`. It runs a program and compares the memory, all the pixels of a frame and
+the note with the emulator. It also checks that the data of each register is still before its clock.
 
-- A ROM of 55 ns works, but with no margin: use one of 45 ns. 70 ns fails.
-- There is almost no margin in the chips either: it works if they are 5% slower, but not 10%. As they may
-  be up to twice as slow as the typical ones, a real one needs a faster family (74AC or 74AHC). With
-  chips twice as fast, even a ROM of 70 ns works.
-- With half the oscillator, chips twice as slow work, but that is not a TV picture.
+- **74HC is too slow** for the whole computer, even with typical delays. It only works at half speed,
+  which is not a TV picture.
+- **33 chips are of faster families** (AC, ACT, AHC, LV) with the same pins, and 8 are 74HC. The
+  schematic names the part of each one. With all of them at their slowest up to 85 C, a ROM of 55 ns
+  and a RAM of 15 ns, it works and all the data comes in time. With 5% more delay it still runs, but
+  some data comes 2 ns late for what the datasheets ask. A ROM of 70 ns fails.
+- The least delays are hardly in the datasheets. With a guess of 35% of those, it works too.
 
-Not simulated: the levels of the video and audio outputs, and the resistors that take the data bus to 0. The
-frame sync is 4 lines with no pulses inside, as in many home computers: simpler than the standard.
+Before building it:
+
+- The memories only promise 2.4 V for a 1, and AC and HC chips need 3.5 V. The 4 that read them, U5,
+  U6, U9 and U29, are ACT for that reason: they need 2 V.
+- The resistors that take the data bus to 0 are 1K. That is 2.4 mA at 2.4 V, and an EPROM such as the
+  AT27C512R only promises 0.4 mA. It may well work, but it is not guaranteed.
+- AC chips switch fast: they need short wires, a ground plane and a capacitor at each one, so not a
+  breadboard.
+
+Not simulated: those resistors, the wires, and the levels of the video and audio outputs. The frame sync
+is 4 lines with no pulses inside, as in many home computers: simpler than the standard.
 
 ## The assembler
 

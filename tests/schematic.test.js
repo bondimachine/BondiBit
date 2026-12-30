@@ -1,7 +1,7 @@
 // Runs programs on the list of connections the schematic is drawn from, pin by pin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
+import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, HC_IS_ENOUGH, part, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
 import { Machine, ROM_SIZE, HIDDEN } from '../emu/machine.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
@@ -134,6 +134,11 @@ test('every pin is listed once, and every net has one source', () => {
   used.add(AUDIO.net);
   for (const n of [...used, ...OUTPUTS]) assert.ok(sources.has(n) || buses.has(n), `${n} has no source`);
   for (const n of sources.keys()) assert.ok(used.has(n) || buses.has(n), `${n} goes nowhere`);
+});
+
+test('every chip has a part', () => {
+  for (const { ref, type } of [...CHIPS, ...VIDEO]) assert.ok(part(ref, type), `${ref} has no faster part`);
+  assert.ok(HC_IS_ENOUGH.every(ref => [...CHIPS, ...VIDEO].some(c => c.ref === ref)));
 });
 
 test('the schematic runs random memory as the emulator does', () => {

@@ -1,17 +1,18 @@
 // Turns docs/netlist.js into a Verilog module: the CPU, the video and their memories.
 import { PACKAGES, CHIPS, VIDEO, MEMORIES, BUTTON_PINS } from '../docs/netlist.js';
+import { TIMING } from './timing.js';
 
-const GATES = { nand: ['~&', 8], nor: ['~|', 8], or: ['|', 8], xor: ['^', 11], not: ['~', 11] };
+const GATES = { nand: '~&', nor: '~|', or: '|', xor: '^', not: '~' };
 
-// rom, ram: access times in ns
-export function boardVerilog({ rom = 55, ram = 15 } = {}) {
+// rom, ram: access times in ns. chips: a column of tests/timing.js, or a function that picks one
+// for each chip.
+export function boardVerilog({ rom = 45, ram = 15, chips = 'typical' } = {}) {
   const nets = new Set(), lines = [];
   const net = n => (n === null ? '' : n === 'VCC' ? "1'b1" : n === 'GND' ? "1'b0" : (nets.add(n), n));
   for (const { ref, type, nets: list } of [...CHIPS, ...VIDEO]) {
-    const { gate } = PACKAGES[type];
-    if (!gate) { lines.push(`${type.replace('74', '').toLowerCase()} ${ref}(${list.map(net).join(', ')});`); continue; }
-    const [operator, ns] = GATES[gate];
-    for (const u of list) lines.push(`assign \`D(${ns}) ${net(u.at(-1))} = ${operator}{${u.slice(0, -1).map(net).join(', ')}};`);
+    const { gate } = PACKAGES[type], times = TIMING[type][typeof chips === 'function' ? chips(ref) : chips];
+    if (!gate) { lines.push(`${type.replace('74', '').toLowerCase()} #(${Object.entries(times).map(([k, v]) => `.${k}(${v.toFixed(1)})`).join(', ')}) ${ref}(${list.map(net).join(', ')});`); continue; }
+    for (const u of list) lines.push(`assign \`T(${times.D.toFixed(1)}) ${net(u.at(-1))} = ${GATES[gate]}{${u.slice(0, -1).map(net).join(', ')}};`);
   }
   const bus = list => `{${list.toReversed().map(net).join(', ')}}`;
   const data = Array.from({ length: 8 }, (_, i) => `D${i}`);
