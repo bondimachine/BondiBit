@@ -25,7 +25,7 @@ export const TIMING = {
   '74HC157': all('D SEL', [[13, 18], [38, 38]]),
   '74HC161': all('CQ RCO SEL SU', [[25, 24, 17, 34], [51, 54, 49, 43]]),
   '74HC175': all('CQ SU H', [[16, 20, 0], [38, 25, 0]]),
-  '74HC245': all('D EN DIS', [[9, 12, 12], [28, 38, 38]]), // typical EN and DIS: a guess
+  '74HC257': all('D SEL EN DIS', [[13, 18, 12, 12], [38, 38, 38, 38]]), // those of the 157; EN and DIS: a guess
   '74HC283': all('D', [18, 53]),                       // typical: with 15 pF
   '74HC377': all('CQ SU H', [[15, 20, 5], [40, 25, 5]]),
   '74HC574': all('CQ EN DIS SU H', [[28, 26, 24, 20, 5], [45, 38, 38, 25, 5]]),

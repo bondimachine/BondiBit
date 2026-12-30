@@ -107,8 +107,8 @@ test('the buttons cannot be overwritten', () => {
   const { image } = assemble(`CLR ${PAD}\nCLR ${PAD + 1}\nend: JMP end`);
   const m = new Machine(image, PROGRAM + 6);
   m.pc = PROGRAM;
-  m.runFrame(new Set(['A', 'RIGHT']));
-  assert.deepEqual([...m.mem.slice(PAD, PAD + 2)], Array(2).fill(FRAME | 0x4141));
+  m.runFrame(new Set(['A', 'RIGHT', 'B2']));
+  assert.deepEqual([...m.mem.slice(PAD, PAD + 2)], Array(2).fill(FRAME | 0x4102));
   assert.equal(m.count, 2);
 });
 

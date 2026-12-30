@@ -3,7 +3,8 @@
 module tb;
   reg master = 0, power_n = 0, rst_n = 0;
   real half; integer stop, limit, log, i, c, starts = 0, flips = 0;
-  board u(master, power_n, rst_n, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1);   // A and RIGHT are down
+  board u(master, power_n, rst_n, 1'b1, 1'b0, 1'b0, 1'b0, 1'b0, 1'b0, 1'b1,   // A and RIGHT are down
+    1'b0, 1'b1, 1'b0, 1'b1, 1'b0, 1'b0, 1'b0);   // and B and UP of player 2
   wire wave = u.WAVE;
   real rise = 0, burst = 0, reference = 0;
   wire [15:0] word = {u.A16, u.A15, u.A14, u.A13, u.A12, u.A11, u.A10, u.A9, u.A8, u.A7, u.A6, u.A5, u.A4, u.A3, u.A2, u.A1};

@@ -41,7 +41,7 @@ block(80, 400, 290, 230, 'Control', ['U7: 74HC161, bit counter 0-15 (A0 on top)'
   '14 write mem[b]  15 read c', '', 'drives the clocks and enables of all']);
 box(1370, 210, 190, 430);
 text(1465, 232, 'Outside the 19 chips', 'name', 'middle');
-[['ROM', 'U39: 64K x 8', 250], ['RAM and picture', 'U40, through U25-U28', 330], ['Buttons', 'U33', 410], ['Memory select', 'U35-U38', 490], ['Video', 'reads the RAM too', 570]]
+[['ROM', 'U39: 64K x 8', 250], ['RAM and picture', 'U40, through U25-U28', 330], ['Buttons', 'U33, U44: 2 players', 410], ['Memory select', 'U35-U38', 490], ['Video', 'reads the RAM too', 570]]
   .forEach(([a, b, y]) => { box(1385, y, 160, 58, 'part'); text(1465, y + 25, a, 'name', 'middle'); text(1465, y + 43, b, 'small', 'middle'); });
 
 line([[180, 210], [180, 166]], 'thick arrow');
@@ -172,7 +172,7 @@ gates(['U15', 'U16', 'U17', 'U18', 'U19']);
 
 text(40, y - 14, 'The video, the buttons and the memory select', 'head');
 y += 60;
-rows([['U20', 'U21', 'U22', 'U23'], ['U25', 'U26', 'U27', 'U28'], ['U24', 'U29', 'U30', 'U31'], ['U32', 'U33']]);
+rows([['U20', 'U21', 'U22', 'U23'], ['U25', 'U26', 'U27', 'U28'], ['U24', 'U29', 'U30', 'U31'], ['U32', 'U33', 'U44']]);
 gates(['U34', 'U35', 'U36', 'U37', 'U38']);
 text(40, y - 10, 'The sound', 'head');
 y += 64;

@@ -46,9 +46,9 @@ endmodule
 module hc151 #(parameter D = 1.0, SEL = 1.0) (input d0, d1, d2, d3, d4, d5, d6, d7, a, b, c, g, output y, w);
   wire v; pick8 #(D, SEL) p({d7, d6, d5, d4, d3, d2, d1, d0}, {c, b, a}, v); assign y = !g & v; assign w = !y;
 endmodule
-module hc245 #(parameter D = 1.0, EN = 1.0, DIS = 1.0) (input a1, a2, a3, a4, a5, a6, a7, a8, dir, oe, output b1, b2, b3, b4, b5, b6, b7, b8);   // only from A to B
-  wire [7:0] v; assign `T(D) v = {a1, a2, a3, a4, a5, a6, a7, a8};
-  wire on; assign #(EN * `F, DIS * `F) on = !oe && dir; assign {b1, b2, b3, b4, b5, b6, b7, b8} = on ? v : 8'bz;
+module hc257 #(parameter D = 1.0, SEL = 1.0, EN = 1.0, DIS = 1.0) (input a1, b1, a2, b2, a3, b3, a4, b4, s, oe, output y1, y2, y3, y4);
+  wire [3:0] v; hc157 #(D, SEL) p(a1, b1, a2, b2, a3, b3, a4, b4, s, 1'b0, v[3], v[2], v[1], v[0]);
+  wire on; assign #(EN * `F, DIS * `F) on = !oe; assign {y1, y2, y3, y4} = on ? v : 4'bz;
 endmodule
 module hc4040 #(parameter CQ = 1.0, NEXT = 1.0, CLR = 1.0) (input clk, clr, output q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12);   // it ripples
   reg [11:0] n; initial n = $random >> `SEED;

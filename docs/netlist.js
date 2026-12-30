@@ -25,6 +25,9 @@ export const PACKAGES = {
   '74HC157': { pins: 16, // S = 0 picks A
     in: [['1A', 2], ['1B', 3], ['2A', 5], ['2B', 6], ['3A', 11], ['3B', 10], ['4A', 14], ['4B', 13], ['S', 1], ['G_N', 15]],
     out: [['1Y', 4], ['2Y', 7], ['3Y', 9], ['4Y', 12]] },
+  '74HC257': { pins: 16, // a 157 whose outputs turn off
+    in: [['1A', 2], ['1B', 3], ['2A', 5], ['2B', 6], ['3A', 11], ['3B', 10], ['4A', 14], ['4B', 13], ['S', 1], ['OE_N', 15]],
+    out: [['1Y', 4], ['2Y', 7], ['3Y', 9], ['4Y', 12]] },
   '74HC175': { pins: 16,
     in: [['CLK', 9], ['CLR_N', 1], ['1D', 4], ['2D', 5], ['3D', 12], ['4D', 13]],
     out: [['1Q', 2], ['1Q_N', 3], ['2Q', 7], ['2Q_N', 6], ['3Q', 10], ['3Q_N', 11], ['4Q', 15], ['4Q_N', 14]] },
@@ -43,9 +46,6 @@ export const PACKAGES = {
   '74HC283': { pins: 16,
     in: [['A1', 5], ['B1', 6], ['A2', 3], ['B2', 2], ['A3', 14], ['B3', 15], ['A4', 12], ['B4', 11], ['C0', 7]],
     out: [['S1', 4], ['S2', 1], ['S3', 13], ['S4', 10], ['C4', 9]] },
-  '74HC245': { pins: 20, // DIR = 1 goes from A to B
-    in: [...range(8, i => [`A${i + 1}`, i + 2]), ['DIR', 1], ['OE_N', 19]],
-    out: range(8, i => [`B${i + 1}`, 18 - i]) },
   '74HC4040': { pins: 16, // 12-bit counter, on the falling edge
     in: [['CLK_N', 10], ['CLR', 11]],
     out: [9, 7, 6, 5, 3, 2, 4, 13, 12, 14, 15, 1].map((pin, i) => [`Q${i + 1}`, pin]) },
@@ -133,7 +133,12 @@ const address = (ref, low) => chip(ref, '74HC157', `RAM address ${low} to ${low 
 export const WAVES = ['GND', 8, 10, 0, 2, 4, 6, 'VCC'];
 const TAPS = { 0: 'R0', 2: 'R2_N', 4: 'R1_N', 6: 'R0_N', 8: 'R2', 10: 'R1' };
 // Each button connects its pin to VCC, and a 10K resistor to ground
-export const BUTTON_PINS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'].map(b => `${b}_KEY`);
+const KEYS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'].map(b => `${b}_KEY`);
+export const BUTTON_PINS = [...KEYS, ...KEYS.map(k => k.replace('_', '2_'))];   // of player 1, and of player 2
+// The high byte, where A0 is 1, is player 1, and the low one player 2. Both have the frame
+const pads = [...KEYS.map(k => [k.replace('_', '2_'), k]), ['FRAME', 'FRAME']];
+const buttons = (ref, low) => chip(ref, '74HC257', `Buttons ${low} to ${low + 3}: player 2 or 1`,
+  [...pads.slice(low, low + 4).flat(), 'A0', 'BUTTONS_N', ...DATA.slice(low, low + 4)]);
 
 export const VIDEO = [
   chip('U20', '74HC74', 'CPU clock, and blank', ['R0', 'VCC', 'VCC', 'HALF_N', 'SLOT_N', 'VCC', 'H_CLEAR_N', 'VISIBLE_NEXT',
@@ -150,7 +155,7 @@ export const VIDEO = [
   chip('U31', '74HC151', 'Color wave', [...WAVES.map(w => TAPS[w] ?? w), 'P0', 'P1', 'P2', 'GND', 'WAVE', null]),
   chip('U32', '74HC153', 'Sync and burst', ['GND', 'GND', 'H8', 'GND', 'GND', 'GND', 'GND', 'R0', 'H5', 'H6', 'H7', 'H8_N',
     'LINE_SYNC', 'BURST']),
-  chip('U33', '74HC245', 'The buttons and the frame', [...BUTTON_PINS, 'FRAME', 'VCC', 'BUTTONS_N', ...DATA]),
+  buttons('U33', 0), buttons('U44', 4),
   chip('U34', '74HC20', '', [['V4', 'V5', 'V6', 'V7', 'BELOW_N'], ['H2', 'H6', 'H7', 'H8', 'H_LAST_N']]),
   chip('U35', '74HC10', '', [['R0_N', 'R1_N', 'WRITE', 'RAM_WE_N'], ['V0', 'V2', 'V8', 'V_LAST_N'], ['SLOT_N', 'WRITE_N', 'VCC', 'ROM_OE_N']]),
   chip('U36', '74HC27', '', [['BELOW_N', 'V2', 'V3', 'FRAME_SYNC'], ['H8', 'V8', 'BELOW', 'VISIBLE_NEXT'], ['A16', 'SLOT', 'GND', 'RAM_CE_N']]),

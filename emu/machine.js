@@ -9,8 +9,9 @@ import { SCREEN, WIDTH, HEIGHT, LINE_CYCLES, BLANK_LINES, LINES, renderLine } fr
 
 export const ROM_SIZE = 0x8000;
 export const PROGRAM = 0x8000; // RAM, up to the video
-// The rows below the picture are read-only, and all their words are the same. Both bytes have one bit
-// for each button, from A in the lowest, and FRAME in the highest, which switches in each frame.
+// The rows below the picture are read-only, and all their words are the same. The high byte is player 1
+// and the low one player 2: one bit for each button, from A in the lowest, and FRAME in the highest of
+// both, which switches in each frame.
 export const HIDDEN = SCREEN + WIDTH / 4 * HEIGHT;
 export const PAD = 0xff00, FRAME = 0x8080;
 export const BUTTONS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
@@ -47,10 +48,10 @@ export class Machine {
     this.pc = result === 0 || result >= 0x8000 ? mem[(pc + 2) & 0xffff] : (pc + 3) & 0xffff;
   }
 
-  // Starts a frame with these buttons pressed.
+  // Starts a frame with these buttons pressed. Those of player 2 end in a 2.
   nextFrame(pressed) {
-    const held = BUTTONS.reduce((bits, name, i) => bits | pressed.has(name) << i, 0);
-    this.setPad(held * 0x0101 | (this.mem[PAD] & 0x80 ? 0 : FRAME));
+    const held = BUTTONS.reduce((bits, name, i) => bits | pressed.has(name) << i + 8 | pressed.has(`${name}2`) << i, 0);
+    this.setPad(held | (this.mem[PAD] & 0x80 ? 0 : FRAME));
   }
   setPad(word) { this.mem.fill(word, HIDDEN); }
 

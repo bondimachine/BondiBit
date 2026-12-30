@@ -69,7 +69,7 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, chips, seed = 0, 
   writeFileSync(join(dir, 'board.v'), boardVerilog({ rom, ram, chips }));
 
   const m = new Machine(image), end = program.symbols.get('end');
-  m.nextFrame(new Set(['A', 'RIGHT']));
+  m.nextFrame(new Set(['A', 'RIGHT', 'B2', 'UP2']));
   let count = 0;
   for (; m.pc !== end; count++) m.step();
 
@@ -82,7 +82,7 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, chips, seed = 0, 
   const bytes = readFileSync(join(dir, 'ram.out'), 'utf8').replace(/\/\/.*/g, '').trim().split(/\s+/).map(b => parseInt(b, 16));
   for (let at = 0x8000, i = 0; at < HIDDEN; at++, i += 2) {
     const word = bytes[i] | bytes[i + 1] << 8;
-    if (at >= buttons && at < buttons + 3) assert.equal(word | FRAME, 0x4141 | FRAME, 'A and RIGHT');   // FRAME may be the other one
+    if (at >= buttons && at < buttons + 3) assert.equal(word | FRAME, 0x410a | FRAME, 'A and RIGHT, and B and UP of player 2');   // FRAME may be the other one
     else if (word !== m.mem[at]) assert.equal(word, m.mem[at], `word ${at.toString(16)}`);
   }
   const pixels = log.slice(1, 1 + LINE * LINES);
