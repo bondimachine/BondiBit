@@ -103,13 +103,12 @@ test('mistakes are reported with their line', () => {
   assert.throws(() => assemble('MOV a'), /wrong number of operands/);
 });
 
-test('the frame number and buttons cannot be overwritten', () => {
-  const { image } = assemble(`CLR ${FRAME}\nCLR ${PAD}\nend: JMP end`);
+test('the buttons cannot be overwritten', () => {
+  const { image } = assemble(`CLR ${PAD}\nCLR ${PAD + 1}\nend: JMP end`);
   const m = new Machine(image, PROGRAM + 6);
   m.pc = PROGRAM;
   m.runFrame(new Set(['A', 'RIGHT']));
-  assert.equal(m.mem[FRAME], 0x0101);
-  assert.deepEqual([...m.mem.slice(PAD, PAD + 8)], [0x0101, 0, 0x0101, 0, 0, 0, 0, 0x0101]);
+  assert.deepEqual([...m.mem.slice(PAD, PAD + 2)], Array(2).fill(FRAME | 0x4141));
   assert.equal(m.count, 2);
 });
 

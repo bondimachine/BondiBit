@@ -165,8 +165,8 @@ const notes = (x, title, lines) => { text(x, y - 8, title, 'name'); lines.forEac
 text(40, y - 44, 'The CPU', 'head');
 rows([['U1', 'U2', 'U3', 'U4'], ['U5', 'U6', 'U7', 'U8'], ['U9', 'U11', 'U10', 'U12']]);
 notes(40 + 2 * CELL + 30, 'Supply', ['VCC is pin 14, 16 or 20, the last one of each chip.', 'GND is pin 7, 8 or 10, the last one of its left side.',
-  'Put a 100 nF capacitor between them at every chip.', '', 'RST, active low, is the reset button. POWER, active low, is', 'low for an instant at power-on.',
-  'D0-D7 have 1K resistors to GND.']);
+  'Put a 100 nF capacitor between them at every chip.', '', 'RST, active low, is the reset button. POWER, active low, is', 'low for an instant at power-on.', '',
+  'Each button connects its KEY to VCC, with a 10K', 'resistor from there to GND.']);
 rows([['U13', 'U14']]);
 gates(['U15', 'U16', 'U17', 'U18', 'U19']);
 

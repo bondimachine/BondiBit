@@ -46,9 +46,9 @@ endmodule
 module hc151 #(parameter D = 1.0, SEL = 1.0) (input d0, d1, d2, d3, d4, d5, d6, d7, a, b, c, g, output y, w);
   wire v; pick8 #(D, SEL) p({d7, d6, d5, d4, d3, d2, d1, d0}, {c, b, a}, v); assign y = !g & v; assign w = !y;
 endmodule
-module hc251 #(parameter D = 1.0, SEL = 1.0, EN = 1.0, DIS = 1.0) (input d0, d1, d2, d3, d4, d5, d6, d7, a, b, c, oe, output y, w);
-  wire v; pick8 #(D, SEL) p({d7, d6, d5, d4, d3, d2, d1, d0}, {c, b, a}, v);
-  wire on; assign #(EN * `F, DIS * `F) on = !oe; assign y = on ? v : 1'bz; assign w = on ? !v : 1'bz;
+module hc245 #(parameter D = 1.0, EN = 1.0, DIS = 1.0) (input a1, a2, a3, a4, a5, a6, a7, a8, dir, oe, output b1, b2, b3, b4, b5, b6, b7, b8);   // only from A to B
+  wire [7:0] v; assign `T(D) v = {a1, a2, a3, a4, a5, a6, a7, a8};
+  wire on; assign #(EN * `F, DIS * `F) on = !oe && dir; assign {b1, b2, b3, b4, b5, b6, b7, b8} = on ? v : 8'bz;
 endmodule
 module hc4040 #(parameter CQ = 1.0, NEXT = 1.0, CLR = 1.0) (input clk, clr, output q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11, q12);   // it ripples
   reg [11:0] n; initial n = $random >> `SEED;
@@ -98,11 +98,11 @@ module hc595 #(parameter CQ = 1.0, QS = 1.0, EN = 1.0, DIS = 1.0, SU = 0.0, SR =
   watch #(1, SU, 0.0) w(srclk, srclr, ser); watch #(8, SR, 0.0) x(rclk, 1'b1, s);
   wire on; assign `T(CQ) v = r; assign #(EN * `F, DIS * `F) on = !oe; assign {qh, qg, qf, qe, qd, qc, qb, qa} = on ? v : 8'bz; assign `T(QS) qs = s[7];
 endmodule
-module memory #(parameter BITS = 16, NS = 15, OE = 8) (input [BITS-1:0] a, inout [7:0] d, input ce_n, ce, oe_n, we_n);
+module memory #(parameter BITS = 16, NS = 15, OE = 8, OFF = 8) (input [BITS-1:0] a, inout [7:0] d, input ce_n, ce, oe_n, we_n);
   reg [7:0] m [0:(1 << BITS) - 1];
   wire [7:0] found; wire on;
   assign #(NS) found = m[a];
-  assign #(OE) on = !ce_n && ce && !oe_n && we_n;
+  assign #(OE, OFF) on = !ce_n && ce && !oe_n && we_n;
   assign d = on ? found : 8'bz;
   always @(posedge we_n) if (!ce_n && ce) m[a] <= d;
 endmodule

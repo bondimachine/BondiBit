@@ -6,7 +6,7 @@ const GATES = { nand: '~&', nor: '~|', or: '|', xor: '^', not: '~' };
 
 // rom, ram: access times in ns. chips: a column of tests/timing.js, or a function that picks one
 // for each chip.
-export function boardVerilog({ rom = 45, ram = 15, chips = 'typical' } = {}) {
+export function boardVerilog({ rom = 55, ram = 15, chips = 'typical' } = {}) {
   const nets = new Set(), lines = [];
   const net = n => (n === null ? '' : n === 'VCC' ? "1'b1" : n === 'GND' ? "1'b0" : (nets.add(n), n));
   for (const { ref, type, nets: list } of [...CHIPS, ...VIDEO]) {
@@ -17,10 +17,10 @@ export function boardVerilog({ rom = 45, ram = 15, chips = 'typical' } = {}) {
   const bus = list => `{${list.toReversed().map(net).join(', ')}}`;
   const data = Array.from({ length: 8 }, (_, i) => `D${i}`);
   for (const { name, address, pins } of MEMORIES) {
-    const [ns, oe] = name === 'ROM' ? [rom, 25] : [ram, 8];
-    lines.push(`memory #(16, ${ns}, ${oe}) ${name}(${bus(address)}, ${bus(data)}, ${Object.values(pins).map(net).join(', ')});`);
+    const [ns, oe, off] = name === 'ROM' ? [rom, 35, 20] : [ram, 8, 8];   // access, and output on and off
+    lines.push(`memory #(16, ${ns}, ${oe}, ${off}) ${name}(${bus(address)}, ${bus(data)}, ${Object.values(pins).map(net).join(', ')});`);
   }
   const outside = ['MASTER', 'POWER_N', 'RST_N', ...BUTTON_PINS];
-  return `module board(input ${outside.join(', ')});\ntri0 ${data.join(', ')};\n`   // tri0: the resistors
+  return `module board(input ${outside.join(', ')});\nwire ${data.join(', ')};\n`
     + `wire ${[...nets].filter(n => !outside.includes(n) && !data.includes(n)).join(', ')};\n${lines.join('\n')}\nendmodule\n`;
 }

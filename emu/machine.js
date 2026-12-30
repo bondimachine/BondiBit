@@ -9,11 +9,11 @@ import { SCREEN, WIDTH, HEIGHT, LINE_CYCLES, BLANK_LINES, LINES, renderLine } fr
 
 export const ROM_SIZE = 0x8000;
 export const PROGRAM = 0x8000; // RAM, up to the video
-// The rows below the picture are read-only: 8 words, over and over. They are the buttons, 0 or
-// 0x0101, and in one of them, FRAME, a value that switches between those two in each frame.
+// The rows below the picture are read-only, and all their words are the same. Both bytes have one bit
+// for each button, from A in the lowest, and FRAME in the highest, which switches in each frame.
 export const HIDDEN = SCREEN + WIDTH / 4 * HEIGHT;
-export const PAD = 0xff00, FRAME = PAD + 2;
-export const BUTTONS = ['A', 'B', null, 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
+export const PAD = 0xff00, FRAME = 0x8080;
+export const BUTTONS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
 
 export const CYCLES = 54;                          // per instruction, as in src/main.spade
 export const FRAME_CYCLES = LINE_CYCLES * LINES;   // about 1650 instructions
@@ -49,10 +49,10 @@ export class Machine {
 
   // Starts a frame with these buttons pressed.
   nextFrame(pressed) {
-    const frame = this.mem[FRAME] ? 0 : 0x0101;
-    this.setPad(BUTTONS.map(name => (name === null ? frame : pressed.has(name) ? 0x0101 : 0)));
+    const held = BUTTONS.reduce((bits, name, i) => bits | pressed.has(name) << i, 0);
+    this.setPad(held * 0x0101 | (this.mem[PAD] & 0x80 ? 0 : FRAME));
   }
-  setPad(words) { for (let at = HIDDEN; at < 0x10000; at += 8) this.mem.set(words, at); }
+  setPad(word) { this.mem.fill(word, HIDDEN); }
 
   // Runs one frame, drawing each line into `out` as the beam goes over it. The CPU
   // never waits: the video reads its memory while the CPU is setting up an address. An unfinished program carries on next frame.

@@ -11,7 +11,7 @@ import { boardVerilog } from './board.js';
 import { WAVES, HC_IS_ENOUGH } from '../docs/netlist.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
-import { Machine, HIDDEN, CYCLES } from '../emu/machine.js';
+import { Machine, HIDDEN, FRAME, CYCLES } from '../emu/machine.js';
 import { render, WIDTH, HEIGHT, LINE_CYCLES, LINES } from '../emu/video.js';
 
 const skip = spawnSync('iverilog', ['-V']).error ? 'needs iverilog' : false;
@@ -59,7 +59,9 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, chips, seed = 0, 
   const random = () => (s = s * 16807 % 2147483647) >> 7 & 0xffff;
   const program = assemble(source(note)), image = Uint16Array.from({ length: 0x10000 }, random);
   image.set(buildRom(program));
-  image.set([program.symbols.get('fixed') + 1, 0xc000 + 7, program.symbols.get('back')], 0xc000 + 100 * 64);   // code in the picture
+  // Code in the picture: the first instruction jumps back or not, and the second one always does
+  const back = program.symbols.get('back'), buttons = program.symbols.get('buttons');
+  image.set([program.symbols.get('fixed') + 1, 0xc000 + 7, back, 0xc000 + 8, 0xc000 + 8, back], 0xc000 + 100 * 64);
   image[0xc000 + 7] = 0x0202;
   for (const [name, from] of [['rom', 0], ['ram', 0x8000]])
     writeFileSync(join(dir, `${name}.hex`), Array.from(image.slice(from, from + 0x8000), w => `${(w & 255).toString(16)} ${(w >> 8).toString(16)}`).join('\n'));
@@ -79,7 +81,8 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, chips, seed = 0, 
   const bytes = readFileSync(join(dir, 'ram.out'), 'utf8').replace(/\/\/.*/g, '').trim().split(/\s+/).map(b => parseInt(b, 16));
   for (let at = 0x8000, i = 0; at < HIDDEN; at++, i += 2) {
     const word = bytes[i] | bytes[i + 1] << 8;
-    if (word !== m.mem[at]) assert.equal(word, m.mem[at], `word ${at.toString(16)}`);
+    if (at >= buttons && at < buttons + 3) assert.equal(word | FRAME, 0x4141 | FRAME, 'A and RIGHT');   // FRAME may be the other one
+    else if (word !== m.mem[at]) assert.equal(word, m.mem[at], `word ${at.toString(16)}`);
   }
   const pixels = log.slice(1, 1 + LINE_CYCLES * LINES);
   // The recording starts just before the last two pixels come out

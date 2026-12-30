@@ -7,14 +7,15 @@
 ; one pixel. The level grid is 18 wide: the 16 visible columns, plus one on each side that
 ; repeats the opposite edge, because Wine can walk off one side and come back on the other.
 
-.equ BTN_A      0xFF00
-.equ BTN_B      0xFF01
-.equ FRAME      0xFF02             ; switches between two values, one frame each
-.equ BTN_START  0xFF03
-.equ BTN_UP     0xFF04
-.equ BTN_DOWN   0xFF05
-.equ BTN_LEFT   0xFF06
-.equ BTN_RIGHT  0xFF07
+; Every button is a bit, the same one in both bytes, and the highest bit switches in each frame
+.equ BUTTONS   0xFF00
+.equ bit_right 0x4000
+.equ bit_left  0x2000
+.equ bit_down  0x1000
+.equ bit_up    0x0800
+.equ bit_start 0x0400
+.equ bit_b     0x0200
+.equ bit_a     0x0100
 
 ; The video: a line is 64 words of 4
 ; pixels, so an 8x8 tile is 2 words wide, a cell 4, and one row of tiles is TILE_ROW words.
@@ -80,13 +81,14 @@
 .equ ENDED   6
 
         CALL show_title
-        MOV FRAME, last_frame
 
 ; ---------------------------------------------------------------- main loop
 ; One step of the game per frame. If a step takes longer than that, the next one starts at once.
-next:   JNE FRAME, last_frame, step
-idle:   JEQ FRAME, last_frame, idle
-step:   MOV FRAME, last_frame
+next:   MOV BUTTONS, pad
+        ADD last_frame, pad             ; negative in a new frame
+        JLT pad, step
+idle:   JMP next
+step:   ADD #0x8000, last_frame
         CALL read_buttons
         JEQ state, #PAUSED, paused
         CALL play_sound
@@ -141,7 +143,7 @@ restart:
         CALL begin_level
         JMP next
 
-paused: JGT BTN_B, restart              ; B starts the level again
+paused: JGT btn_b, restart              ; B starts the level again
         JLE start_hit, next
         MOV #PLAY, state
         SUBLEQ music_note, SOUND
@@ -222,14 +224,21 @@ victory:
 .endsub
 
 ; ---------------------------------------------------------------- input
-; *_hit is positive only on the frame the button goes down.
+; In: pad. Out: btn_* = 1 while the button is down, and *_hit = 1 only on the frame it goes down.
 .sub read_buttons
-        MOV BTN_A, a_hit
-        SUB a_was, a_hit
-        MOV BTN_A, a_was
-        MOV BTN_START, start_hit
-        SUB start_was, start_hit
-        MOV BTN_START, start_was
+        NEG btn_a, a_hit
+        NEG btn_start, start_hit
+        ADD #0x8000, pad                ; without the frame
+.repeat right, left, down, up, start, b, a
+        CLR btn_?
+        SUBLEQ #bit_?, pad, @not_?
+        ADD #1, btn_?
+        JMP @done_?
+@not_?: ADD #bit_?, pad
+@done_?:
+.endrepeat
+        ADD btn_a, a_hit
+        ADD btn_start, start_hit
 .endsub
 
 ; ---------------------------------------------------------------- grid
@@ -428,10 +437,10 @@ victory:
 @awake: JGT climbing, @climb
 
 ; grab a rope
-        JLE BTN_UP, @no_up
+        JLE btn_up, @no_up
         CALL look_center
         JEQ cell, #ROPE, @grab
-@no_up: JLE BTN_DOWN, @walk
+@no_up: JLE btn_down, @walk
         JLE grounded, @walk
         MOV wine_x, cx
         ADD #CENTER, cx
@@ -449,10 +458,10 @@ victory:
         RET
 
 @climb: JGT a_hit, @leap
-        JGT BTN_UP, @line_up
-        JGT BTN_DOWN, @line_up
-        JGT BTN_LEFT, @hand_left
-        JGT BTN_RIGHT, @hand_right
+        JGT btn_up, @line_up
+        JGT btn_down, @line_up
+        JGT btn_left, @hand_left
+        JGT btn_right, @hand_right
         RET
 ; hand over hand along a bridge, or off the side of a rope
 @hand_left:
@@ -488,7 +497,7 @@ victory:
         RET
 @snap:  SUB cx, wine_x
 @lined_up:
-        JLE BTN_UP, @go_down
+        JLE btn_up, @go_down
 @go_up: SUB #16, wine_y
         MOV #1, moving
         JMP @still_on
@@ -521,10 +530,10 @@ victory:
 
 ; walk or run, and stop at walls
 @walk:  MOV #16, speed
-        JLE BTN_B, @slow
+        JLE btn_b, @slow
         MOV #24, speed
-@slow:  JGT BTN_RIGHT, @right
-        JLE BTN_LEFT, @jump
+@slow:  JGT btn_right, @right
+        JLE btn_left, @jump
         MOV #1, facing
         MOV #1, moving
         SUB speed, wine_x
@@ -1684,7 +1693,9 @@ level: .word 0
 lives: .word 0
 fruit: .word 0
 timer: .word 0
-last_frame: .word 0
+; 0x8000 if the last frame seen had the highest bit, plus 1: no test then falls on 0 or 0x8000
+last_frame: .word 1
+pad: .word 0
 music: .word 0                          ; the next pair
 music_left: .word 0
 music_note: .word 0
@@ -1700,9 +1711,11 @@ zeros: .word '0', '0', '0', '0', '0', '0'
 bonus_left: .word 0
 amount: .word 0
 a_hit: .word 0
-a_was: .word 0
+btn_a: .word 0
 start_hit: .word 0
-start_was: .word 0
+.repeat start, up, down, left, right, b
+btn_?: .word 0
+.endrepeat
 
 wine_x: .word 0
 wine_y: .word 0

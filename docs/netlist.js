@@ -43,9 +43,9 @@ export const PACKAGES = {
   '74HC283': { pins: 16,
     in: [['A1', 5], ['B1', 6], ['A2', 3], ['B2', 2], ['A3', 14], ['B3', 15], ['A4', 12], ['B4', 11], ['C0', 7]],
     out: [['S1', 4], ['S2', 1], ['S3', 13], ['S4', 10], ['C4', 9]] },
-  '74HC251': { pins: 16, // a 151 that can let go of its outputs
-    in: [['D0', 4], ['D1', 3], ['D2', 2], ['D3', 1], ['D4', 15], ['D5', 14], ['D6', 13], ['D7', 12], ['A', 11], ['B', 10], ['C', 9], ['OE_N', 7]],
-    out: [['Y', 5], ['W', 6]] },
+  '74HC245': { pins: 20, // DIR = 1 goes from A to B
+    in: [...range(8, i => [`A${i + 1}`, i + 2]), ['DIR', 1], ['OE_N', 19]],
+    out: range(8, i => [`B${i + 1}`, 18 - i]) },
   '74HC4040': { pins: 16, // 12-bit counter, on the falling edge
     in: [['CLK_N', 10], ['CLR', 11]],
     out: [9, 7, 6, 5, 3, 2, 4, 13, 12, 14, 15, 1].map((pin, i) => [`Q${i + 1}`, pin]) },
@@ -126,9 +126,8 @@ const address = (ref, low) => chip(ref, '74HC157', `RAM address ${low} to ${low 
 // 8 to 15 are the same ones, brighter.
 export const WAVES = ['GND', 8, 10, 0, 2, 4, 6, 'VCC'];
 const TAPS = { 0: 'R0', 2: 'R2_N', 4: 'R1_N', 6: 'R0_N', 8: 'R2', 10: 'R1' };
-// Each button connects its pin to ground, and a 10K resistor to VCC
-const KEYS = ['A', 'B', null, 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'].map(b => b && `${b}_KEY_N`);
-export const BUTTON_PINS = KEYS.filter(Boolean);
+// Each button connects its pin to VCC, and a 10K resistor to ground
+export const BUTTON_PINS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'].map(b => `${b}_KEY`);
 
 export const VIDEO = [
   chip('U20', '74HC74', 'Pixel clock, and blank', ['MASTER', 'VCC', 'VCC', 'HALF_N', 'SLOT_N', 'VCC', 'VCC', 'VISIBLE_NEXT',
@@ -145,7 +144,7 @@ export const VIDEO = [
   chip('U31', '74HC151', 'Color wave', [...WAVES.map(w => TAPS[w] ?? w), 'P0', 'P1', 'P2', 'GND', 'WAVE', null]),
   chip('U32', '74HC153', 'Sync and burst', ['GND', 'H3', 'VCC', 'GND', 'GND', 'GND', 'GND', 'R0', 'H4', 'H5', 'H8_N', 'H8_N',
     'LINE_SYNC', 'BURST']),
-  chip('U33', '74HC251', 'One button, or the frame', [...KEYS.map(k => k ?? 'FRAME'), 'A1', 'A2', 'A3', 'BUTTONS_N', null, 'D0']),
+  chip('U33', '74HC245', 'The buttons and the frame', [...BUTTON_PINS, 'FRAME', 'VCC', 'BUTTONS_N', ...DATA]),
   chip('U34', '74HC20', '', [['V4', 'V5', 'V6', 'V7', 'BELOW_N'], ['H2', 'H4', 'H6', 'H8', 'H_LAST_N']]),
   chip('U35', '74HC10', '', [['CLK', 'HALF_N', 'H0', 'SLOT_N'], ['V0', 'V2', 'V8', 'V_LAST_N'], ['SLOT_N', 'WRITE_N', 'VCC', 'ROM_OE_N']]),
   chip('U36', '74HC27', '', [['BELOW_N', 'V2', 'V3', 'FRAME_SYNC'], ['H8', 'V8', 'BELOW', 'VISIBLE_NEXT'], ['A16', 'SLOT', 'GND', 'RAM_CE_N']]),
@@ -161,11 +160,10 @@ export const VIDEO = [
 ];
 // The memories. CE is the second chip select of the RAM, active high.
 export const MEMORIES = [
-  { ref: 'U39', name: 'ROM', note: '64K x 8, 45 ns', address: range(16, i => `A${i}`), pins: { CE_N: 'A16', CE: 'VCC', OE_N: 'ROM_OE_N', WE_N: 'VCC' } },
+  { ref: 'U39', name: 'ROM', note: '64K x 8, 55 ns', address: range(16, i => `A${i}`), pins: { CE_N: 'A16', CE: 'VCC', OE_N: 'ROM_OE_N', WE_N: 'VCC' } },
   { ref: 'U40', name: 'RAM', note: '128K x 8, 15 ns, half unused', address: range(16, i => `M${i}`), pins: { CE_N: 'RAM_CE_N', CE: 'BUTTONS_N', OE_N: 'RAM_OE_N', WE_N: 'RAM_WE_N' } },
 ];
-// POWER_N is low for an instant at power-on. D0-D7 have 1K resistors to ground, so what nothing
-// drives reads as 0.
+// POWER_N is low for an instant at power-on.
 export const VIDEO_INPUTS = ['MASTER', 'POWER_N', ...BUTTON_PINS];
 // Resistors from each net to the video output, which the TV loads with 75 ohms
 export const MIXER = [['CSYNC_N', 'sync', 910], ['BURST', 'burst', 1000], ['P3', 'brightness', 1000], ['WAVE', 'color', 560]];
@@ -173,10 +171,10 @@ export const MIXER = [['CSYNC_N', 'sync', 910], ['BURST', 'burst', 1000], ['P3',
 // ones read the memories, whose high level may be too low for the rest.
 export const FASTER = { '74HC00': '74AC00', '74HC02': '74AHC02', '74HC10': '74AC10', '74HC14': '74AC14', '74HC20': '74AC20',
   '74HC27': '74LV27A', '74HC32': '74AHC32', '74HC86': '74AC86', '74HC74': '74AC74', '74HC139': '74AC139', '74HC151': '74ACT151',
-  '74HC153': '74AC153', '74HC157': '74AHC157', '74HC161': '74AC161', '74HC175': '74AC175', '74HC251': '74AC251',
+  '74HC153': '74AC153', '74HC157': '74AHC157', '74HC161': '74AC161', '74HC175': '74AC175', '74HC245': '74ACT245',
   '74HC283': '74AC283', '74HC574': '74ACT574', '74HC595': '74AHC595', '74HC4040': '74LV4040A' };
 // The color wave and the burst, of U31 and U32, must take about the same, or all the tints change
-export const HC_IS_ENOUGH = ['U23', 'U33', 'U34', 'U36', 'U38', 'U41', 'U42', 'U43'];
+export const HC_IS_ENOUGH = ['U23', 'U34', 'U36', 'U38', 'U41', 'U42', 'U43'];
 export const part = (ref, type) => (HC_IS_ENOUGH.includes(ref) ? type : FASTER[type]);
 
 // To the audio input: a resistor in series, one to ground, and a capacitor

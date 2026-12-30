@@ -35,10 +35,11 @@ both the CPU, at 54 cycles per instruction, and the pixels: about 1,650 instruct
 | `0x0000-0x7FFF` | ROM, 64 KB: execution starts at 0; pictures, levels, texts and tunes. Writing to it plays a note |
 | `0x8000-0xBFFF` | RAM, 32 KB: code, from its first word, and variables |
 | `0xC000-0xFBFF` | the picture |
-| `0xFF00-0xFF07` | A, B, FRAME, START, up, down, left, right: 0 or `0x0101`, read-only |
+| `0xFC00-0xFFFF` | the buttons, read-only: the same word at every address |
 
-FRAME is not a button: it switches between those two values in each frame. All the words from `0xFC00`,
-below the picture, repeat those eight.
+Both bytes of that word have a bit for each button, 1 while it is down. From the lowest: A, B, START, up,
+down, left and right. The highest is FRAME, which switches in each frame. The game reads the word once
+and splits it by subtracting each bit, from the highest.
 
 **Video.** 256x240 pixels in 15 fixed colors and black, with no tiles or sprites: the CPU draws
 everything. A word is 4 pixels, the leftmost in its lowest bits, and a line is 64 words. The picture
@@ -132,22 +133,24 @@ the note with the emulator. It also checks that the data of each register is sti
 
 - **74HC is too slow** for the whole computer, even with typical delays. It only works at half speed,
   which is not a TV picture.
-- **33 chips are of faster families** (AC, ACT, AHC, LV) with the same pins, and 8 are 74HC. The
+- **34 chips are of faster families** (AC, ACT, AHC, LV) with the same pins, and 7 are 74HC. The
   schematic names the part of each one. With all of them at their slowest up to 85 C, a ROM of 55 ns
-  and a RAM of 15 ns, it works and all the data comes in time. With 5% more delay it still runs, but
-  some data comes 2 ns late for what the datasheets ask. A ROM of 70 ns fails.
+  and a RAM of 15 ns, it works and all the data comes in time, even with 5% more
+  delay. With 10% more it still runs, but some data comes 1 ns late for what the datasheets ask. A ROM
+  of 70 ns fails.
 - The least delays are hardly in the datasheets. With a guess of 35% of those, it works too.
 
 Before building it:
 
 - The memories only promise 2.4 V for a 1, and AC and HC chips need 3.5 V. The 4 that read them, U5,
   U6, U9 and U29, are ACT for that reason: they need 2 V.
-- The resistors that take the data bus to 0 are 1K. That is 2.4 mA at 2.4 V, and an EPROM such as the
-  AT27C512R only promises 0.4 mA. It may well work, but it is not guaranteed.
+- The ROM has the times of an SST39SF010A, a 128 KB flash: with its top address line to ground, half is
+  used. It only promises 0.4 mA, so the data bus has no resistors: a memory, the CPU or the buttons
+  always drive it whole.
 - AC chips switch fast: they need short wires, a ground plane and a capacitor at each one, so not a
   breadboard.
 
-Not simulated: those resistors, the wires, and the levels of the video and audio outputs. The frame sync
+Not simulated: the wires, and the levels of the video and audio outputs. The frame sync
 is 4 lines with no pulses inside, as in many home computers: simpler than the standard.
 
 ## The assembler

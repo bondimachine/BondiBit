@@ -77,7 +77,7 @@ export class Player {
   // Snapshots skip the video: nothing in the rules depends on it.
   save() {
     const { mem, pc, late } = this.m;
-    return { pc, late, behind: this.behind, code: mem.slice(PROGRAM, game.end), io: mem.slice(PAD, PAD + 8) };
+    return { pc, late, behind: this.behind, code: mem.slice(PROGRAM, game.end), io: mem[PAD] };
   }
   restore({ pc, late, behind, code, io }) {
     this.m.pc = pc; this.m.late = late; this.behind = behind;

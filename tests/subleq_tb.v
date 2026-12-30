@@ -42,9 +42,9 @@ module tb;
         for (n = 0; n < count; n = n + 1) begin
             // A new frame: its number and buttons change between two instructions
             if (n % period == 0) begin
-                now = mem[17'h1fe04] ? 1'b0 : 1'b1;
-                for (i = 0; i < 2048; i = i + 1)   // the buttons, and FRAME in the place of the third
-                    mem[17'h1f800 + i] = {7'd0, i[3:1] == 2 ? now : buttons[frame][i[3:1]]};
+                now = !mem[17'h1fe00][7];
+                for (i = 0; i < 2048; i = i + 1)   // the buttons, and FRAME above them
+                    mem[17'h1f800 + i] = {now, buttons[frame][6:0]};
                 frame = frame + 1;
             end
             for (step = 0; step < 54; step = step + 1) begin
