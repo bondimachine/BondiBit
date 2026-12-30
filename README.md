@@ -15,7 +15,7 @@ characters, art and code are original.
 | X | A | jump; wake up when stunned |
 | Z | B | run |
 | Enter | START | begin, pause |
-| Shift | SELECT | restart the level |
+| Z in the pause | B | restart the level |
 
 Collect all the fruit (800 points each), then join the Bottle at home for what is left of
 the bonus. Walking off one side of the screen brings you back on
@@ -27,29 +27,42 @@ restart the level; a fall of more than four cells stuns you.
 
     subleq a, b, c      mem[b] -= mem[a];  if the result is <= 0, jump to c
 
-Words and addresses are 16 bits, results wrap and are compared as signed. A 25.175 MHz clock at
-6 cycles per instruction gives 70,000 instructions per frame, which the emulator enforces.
+Words and addresses are 16 bits, results wrap and are compared as signed. One 5.37 MHz clock runs
+both the CPU, at 54 cycles per instruction, and the pixels: about 1,650 instructions per frame.
 
 | Address | Contents |
 |---|---|
-| `0x0000-0x3FFF` | ROM, 32 KB; execution starts at 0 |
-| `0x4000-0xDFFF` | RAM: code, from its first word, and variables |
-| `0xE000-0xEFFF` | 512 tiles (256 background, 256 sprite) of 8 rows, 2 bits per pixel |
-| `0xF000-0xF3BF` | 32x30 tile map: `tile + 256 * palette` |
-| `0xF400-0xF4FF` | 64 sprites: Y, X, `tile + 256 * palette`, horizontal flip. The first 8 on a line are drawn |
-| `0xF500-0xF51F` | 4 background and 4 sprite palettes of 4 NES color codes; the first is the backdrop |
-| `0xFF00` | Frame number, read-only |
-| `0xFF01-0xFF08` | A, B, SELECT, START, up, down, left, right: 0 or 1, read-only |
+| `0x0000-0x7FFF` | ROM, 64 KB: execution starts at 0; pictures, levels and texts |
+| `0x8000-0xBFFF` | RAM, 32 KB: code, from its first word, and variables |
+| `0xC000-0xFBFF` | the picture |
+| `0xFF00-0xFF07` | A, B, FRAME, START, up, down, left, right: 0 or `0x0101`, read-only |
 
-The top two address bits are 0 only in the ROM, and the top three are 1 only in the devices.
+FRAME is not a button: it switches between those two values in each frame. All the words from `0xFC00`,
+below the picture, repeat those eight.
+
+**Video.** 256x240 pixels in 15 fixed colors and black, with no tiles or sprites: the CPU draws
+everything. A word is 4 pixels, the leftmost in its lowest bits, and a line is 64 words. The picture
+is in the same RAM as the program. The video reads it while the CPU is still setting up its next
+address, so the CPU never waits.
+
+**Actors.** The game draws an actor by subtracting its picture from the screen, and erases it by adding
+it back: what was behind comes back exactly, with no copy of the background. Both can go in any order,
+so it erases and draws line by line. Over the scenery the colors add up. Actors use colors 1 to 7 and
+the ropes are color 8, which is only brightness, so an actor on a rope just looks brighter there.
+
+A color has 3 bits for the wave (6 phases of the NTSC color, or a constant) and one for more
+brightness. `emu/video.js` lists what the circuit gives on an ideal TV with its tint turned by 10
+degrees.
 
 **Boot.** The RAM starts with garbage and programs rewrite their own code, so they run from RAM.
 A loop that copies must rewrite itself too, which the ROM cannot do. So the ROM writes a small
 copying loop into RAM with straight code, fills in the addresses of each block of the program, and
-jumps to it. Data is stored negated, because copying is subtracting from zero. `emu/rom.js` builds
-the ROM.
+jumps to it. That code is stored negated, because copying is subtracting from zero. Pictures, levels
+and texts are never copied: an instruction can read its `a` straight from the ROM. `emu/rom.js`
+builds the ROM.
 
-The video reads memory as each frame starts, so a program has the whole frame to prepare the next.
+The game draws one actor per frame, in turns, and runs one step per frame. In the automated games it
+loses about 1 frame in 80, never more than 2 in a row.
 
 ## The CPU
 
@@ -70,19 +83,52 @@ its datasheet.
 | 1 | 74HC139 decoder | loading and showing each byte |
 | 5 | 74HC00, 02, 14, 32, 86 gates | control, clock and reset |
 
-The oscillator, reset button, RAM, boot ROM and everything around them are not included. The models
-have no delays, so the speed the real chips can reach is still to be checked.
+**[Schematic](docs/schematic.svg)**, with every connection and pin number. It is drawn from
+`docs/netlist.js` by `npm run schematic`, and the tests run programs on that same list.
 
-The memory is outside: an asynchronous 8-bit RAM of 128 KB, with the low byte of each word first.
+The models in `src/` have no delays.
+
+The memory is outside the CPU: asynchronous and of 8 bits, with the low byte of each word first.
 Programs still see 16-bit words. An instruction makes 6 accesses in 54 cycles: read `a` (2),
 `mem[a]` (16), `b` (2), `mem[b]` (16), write `mem[b]` (2), read `c` (16). As `c` is read last, an
 instruction can overwrite its own `c`.
 
-At that rate the emulator's 70,000 instructions per frame are out of reach, but the game rarely
-needs more than 2,000 while playing: about 6.5 MHz. The heaviest frames would take longer.
-
 The tests simulate it next to the emulator, on random memory and on 60,000 instructions of level 1.
 They check the address and enables in every cycle, and all the data written.
+
+## The rest of the computer
+
+19 more chips and 2 memories: **38 chips in all**. They only exist as the list of connections in
+`docs/netlist.js`, the same one the schematic is drawn from.
+
+| Chips | Used for |
+|---|---|
+| 5 | clocks, position of the beam |
+| 4 | sharing the RAM between the beam and the CPU |
+| 2 | from a byte to one pixel |
+| 2 | color wave, sync and burst |
+| 1 | buttons |
+| 5 | gates, also for picking a memory |
+
+The memories are a 64 KB ROM and a 128 KB RAM, of which half is used: 32 KB for the program and 32 KB
+for the picture.
+
+One 21.477 MHz oscillator gives everything: divided by 4, the pixels and the CPU; by 6, the color.
+Three flip-flops in a ring give the color wave with 6 different delays, and each color picks one.
+Resistors add it to the brightness, the sync and the burst.
+
+`tests/board.test.js` simulates every chip with its delay. It runs a program and compares the
+memory and all the pixels of a frame with the emulator. The delays are typical 74HC values at 5 V,
+written from memory: check them against the datasheets, as well as the pins of the 74HC4040. With them:
+
+- A ROM of 55 ns works, but with no margin: use one of 45 ns. 70 ns fails.
+- There is almost no margin in the chips either: it works if they are 5% slower, but not 10%. As they may
+  be up to twice as slow as the typical ones, a real one needs a faster family (74AC or 74AHC). With
+  chips twice as fast, even a ROM of 70 ns works.
+- With half the oscillator, chips twice as slow work, but that is not a TV picture.
+
+Not simulated: the levels of the video output, and the resistors that take the data bus to 0. The
+frame sync is 4 lines with no pulses inside, as in many home computers: simpler than the standard.
 
 ## The assembler
 
@@ -99,8 +145,10 @@ and `@name` is a label local to its `.sub`.
 | `LOAD p, b`, `STORE a, p` | `b = mem[p]`, `mem[p] = a`, by rewriting their own operands |
 | `CALL sub`, `RET` | subroutines, without recursion |
 
-Directives: `.equ NAME value`, `.org address`, `.word a, b`, `.fill count, value`, `.text "ABC"`
-(ends with a zero), `.legend 'c' value` with `.cells "..."`, `.sub name` / `.endsub`, and
+Directives: `.equ NAME value`, `.org address`, `.rom` / `.ram` (where what follows goes; code must be
+in RAM), `.word a, b`, `.fill count, value`, `.text "ABC"`
+(ends with a zero), `.legend 'c' value` with `.cells "..."`, `.sub name` / `.endsub`,
+`.repeat a, b, c` / `.endrepeat` (its lines once per value, which replaces every `?`), and
 `.graphics "file"`. The art format is described in `emu/asm.js`.
 
 ## Files
@@ -109,4 +157,5 @@ Directives: `.equ NAME value`, `.org address`, `.word a, b`, `.fill count, value
 - `programs/`: the game and its art
 - `tests/`: unit tests, plus an automated player that wins both levels using only the buttons
 - `src/`: the CPU and its chips in Spade
+- `docs/`: the schematic of the whole computer, and the list of connections it is drawn from
 - `rtl/subleq.v`: an early, untested 12-bit sketch of the CPU, replaced by `src/`

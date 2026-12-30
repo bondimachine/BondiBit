@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { assemble } from '../emu/asm.js';
-import { Machine, FRAME, PROGRAM } from '../emu/machine.js';
+import { Machine, PAD, FRAME, PROGRAM } from '../emu/machine.js';
 import { buildRom } from '../emu/rom.js';
 
 // Runs until the program reaches `end`, then lets the test look at variables by name.
@@ -104,19 +104,28 @@ test('mistakes are reported with their line', () => {
 });
 
 test('the frame number and buttons cannot be overwritten', () => {
-  const { image } = assemble(`CLR ${FRAME}\nCLR ${FRAME + 1}\nend: JMP end`);
+  const { image } = assemble(`CLR ${FRAME}\nCLR ${PAD}\nend: JMP end`);
   const m = new Machine(image, PROGRAM + 6);
   m.pc = PROGRAM;
   m.runFrame(new Set(['A', 'RIGHT']));
-  assert.equal(m.mem[FRAME], 1);
-  assert.deepEqual([...m.mem.slice(FRAME + 1, FRAME + 9)], [1, 0, 0, 0, 0, 0, 0, 1]);
-  assert.equal(m.used, 2);
+  assert.equal(m.mem[FRAME], 0x0101);
+  assert.deepEqual([...m.mem.slice(PAD, PAD + 8)], [0x0101, 0, 0x0101, 0, 0, 0, 0, 0x0101]);
+  assert.equal(m.count, 2);
 });
 
-test('a frame stops at its instruction budget', () => {
+test('a frame ends when its time is over', () => {
   const m = new Machine(assemble('loop: JMP loop').image);
   m.pc = PROGRAM;
   m.runFrame();
-  assert.equal(m.used, 70000);
+  assert.equal(m.count, Math.ceil(342 * 262 / 54));
   assert.ok(m.overran);
+});
+
+test('.rom keeps data in the ROM, and refuses code', () => {
+  const { image, data, blocks, symbols } = assemble('a: .word 1\n.rom\nb: .word 2, c\n.ram\nc: .word 3\n.rom\nd: .word 4');
+  assert.deepEqual(['a', 'b', 'c', 'd'].map(n => symbols.get(n)), [PROGRAM, 3, PROGRAM + 1, 5]);
+  assert.deepEqual([...data.slice(3)], [2, PROGRAM + 1, 4]);
+  assert.ok(blocks.every(b => b.at >= PROGRAM));
+  assert.equal(image[5], 4);
+  assert.throws(() => assemble('.rom\nCLR 5'), /line 2: code must be in RAM/);
 });

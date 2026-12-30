@@ -1,0 +1,2367 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 5212" width="1600" height="5212">
+<title>Schematic of BondiBit</title>
+<style>
+text { font: 13px Helvetica, Arial, sans-serif; fill: #1f2328; }
+.title { font-size: 26px; font-weight: bold; } .head { font-size: 19px; font-weight: bold; } .name { font-size: 14px; font-weight: bold; }
+.note { fill: #57606a; } .small { font-size: 12px; fill: #57606a; white-space: pre; } .pin { font-size: 10px; fill: #6e7781; } .label { font-size: 12px; } .unit { font-size: 11px; }
+.low { text-decoration: overline; }
+.net { font-size: 12px; fill: #0a5f38; } .bus { font-size: 12px; fill: #0550ae; font-weight: bold; } .clock { font-size: 12px; fill: #b35900; font-weight: bold; } .power { font-size: 12px; fill: #6e7781; } .nc { font-size: 11px; fill: #8c959f; }
+.chip { fill: #fffbe6; stroke: #1f2328; stroke-width: 1.4; } .part { fill: #ffffff; stroke: #1f2328; }
+polyline, .wire { fill: none; stroke: #1f2328; stroke-width: 1.3; } .thick { stroke: #0550ae; stroke-width: 4; } .busbar { stroke: #0550ae; stroke-width: 7; }
+.arrow, .both { marker-end: url(#tip); } .both { marker-start: url(#tip); }
+</style>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 Z" fill="context-stroke"/></marker></defs>
+<rect width="1600" height="5212" fill="#ffffff"/>
+<text x="40" y="46" class="title" text-anchor="start">BondiBit: a one-instruction computer in 38 chips and 2 memories</text>
+<text x="40" y="72" class="note" text-anchor="start">mem[b] -= mem[a]; if the result is &lt;= 0, jump to c.   One bit at a time, 54 cycles per instruction. Picture: NTSC, 256x240, 15 colors and black.</text>
+<text x="40" y="116" class="head" text-anchor="start">1. The CPU: how the data moves</text>
+<polyline points="40,160 1560,160" class="busbar"/>
+<text x="44" y="152" class="bus" text-anchor="start">Address bus: A1-A16, and A0 from the bit counter</text>
+<polyline points="40,700 1560,700" class="busbar"/>
+<text x="44" y="692" class="bus" text-anchor="start">Data bus: D0-D7</text>
+<rect x="80" y="210" width="200" height="80" rx="3" class="chip"/>
+<text x="180" y="232" class="name" text-anchor="middle">Program counter</text>
+<text x="180" y="250" class="small" text-anchor="middle">U1, U2: 2 x 74HC595</text>
+<rect x="340" y="210" width="200" height="80" rx="3" class="chip"/>
+<text x="440" y="232" class="name" text-anchor="middle">Target address</text>
+<text x="440" y="250" class="small" text-anchor="middle">U5, U6: 2 x 74HC574</text>
+<text x="440" y="266" class="small" text-anchor="middle">holds a, then b</text>
+<rect x="640" y="210" width="180" height="80" rx="3" class="chip"/>
+<text x="730" y="232" class="name" text-anchor="middle">Next PC bit, jump</text>
+<text x="730" y="250" class="small" text-anchor="middle">U11: 74HC153</text>
+<rect x="640" y="400" width="180" height="64" rx="3" class="chip"/>
+<text x="730" y="422" class="name" text-anchor="middle">Jump flip-flop</text>
+<text x="730" y="440" class="small" text-anchor="middle">U14: 74HC74</text>
+<rect x="640" y="540" width="180" height="64" rx="3" class="chip"/>
+<text x="730" y="562" class="name" text-anchor="middle">Bit selector</text>
+<text x="730" y="580" class="small" text-anchor="middle">U9: 74HC151</text>
+<rect x="900" y="500" width="200" height="104" rx="3" class="chip"/>
+<text x="1000" y="522" class="name" text-anchor="middle">Adder</text>
+<text x="1000" y="540" class="small" text-anchor="middle">U10: 74HC283</text>
+<text x="1000" y="556" class="small" text-anchor="middle">memory - operand</text>
+<text x="1000" y="572" class="small" text-anchor="middle">PC + 1</text>
+<rect x="900" y="630" width="200" height="50" rx="3" class="chip"/>
+<text x="1000" y="652" class="name" text-anchor="middle">Carries</text>
+<text x="1000" y="670" class="small" text-anchor="middle">U13: 74HC74</text>
+<rect x="1160" y="540" width="170" height="64" rx="3" class="chip"/>
+<text x="1245" y="562" class="name" text-anchor="middle">Operand</text>
+<text x="1245" y="580" class="small" text-anchor="middle">U3, U4: 2 x 74HC595</text>
+<rect x="80" y="400" width="290" height="230" rx="3" class="chip"/>
+<text x="225" y="422" class="name" text-anchor="middle">Control</text>
+<text x="225" y="440" class="small" text-anchor="middle">U7: 74HC161, bit counter 0-15 (A0 on top)</text>
+<text x="225" y="456" class="small" text-anchor="middle">U8: 74HC161, step counter 10-15</text>
+<text x="225" y="472" class="small" text-anchor="middle">U12: 74HC139, low or high byte</text>
+<text x="225" y="488" class="small" text-anchor="middle">U15-U19: 5 gate chips</text>
+<text x="225" y="504" class="small" text-anchor="middle"></text>
+<text x="225" y="520" class="small" text-anchor="middle">10 fetch a       11 read mem[a]</text>
+<text x="225" y="536" class="small" text-anchor="middle">12 fetch b       13 subtract</text>
+<text x="225" y="552" class="small" text-anchor="middle">14 write mem[b]  15 read c</text>
+<text x="225" y="568" class="small" text-anchor="middle"></text>
+<text x="225" y="584" class="small" text-anchor="middle">drives the clocks and enables of all</text>
+<rect x="1370" y="210" width="190" height="430" rx="3" class="chip"/>
+<text x="1465" y="232" class="name" text-anchor="middle">Outside the 19 chips</text>
+<rect x="1385" y="250" width="160" height="58" rx="3" class="part"/>
+<text x="1465" y="275" class="name" text-anchor="middle">ROM</text>
+<text x="1465" y="293" class="small" text-anchor="middle">U39: 64K x 8</text>
+<rect x="1385" y="330" width="160" height="58" rx="3" class="part"/>
+<text x="1465" y="355" class="name" text-anchor="middle">RAM and picture</text>
+<text x="1465" y="373" class="small" text-anchor="middle">U40, through U25-U28</text>
+<rect x="1385" y="410" width="160" height="58" rx="3" class="part"/>
+<text x="1465" y="435" class="name" text-anchor="middle">Buttons</text>
+<text x="1465" y="453" class="small" text-anchor="middle">U33</text>
+<rect x="1385" y="490" width="160" height="58" rx="3" class="part"/>
+<text x="1465" y="515" class="name" text-anchor="middle">Memory select</text>
+<text x="1465" y="533" class="small" text-anchor="middle">U35-U38</text>
+<rect x="1385" y="570" width="160" height="58" rx="3" class="part"/>
+<text x="1465" y="595" class="name" text-anchor="middle">Video</text>
+<text x="1465" y="613" class="small" text-anchor="middle">reads the RAM too</text>
+<polyline points="180,210 180,166" class="thick arrow"/>
+<polyline points="440,210 440,166" class="thick arrow"/>
+<polyline points="1465,160 1465,204" class="thick arrow"/>
+<polyline points="1465,646 1465,694" class="thick both"/>
+<polyline points="440,700 440,296" class="thick arrow"/>
+<polyline points="730,700 730,610" class="thick arrow"/>
+<polyline points="1245,604 1245,694" class="thick arrow"/>
+<polyline points="820,572 894,572" class="wire arrow"/>
+<text x="857" y="564" class="small" text-anchor="middle">bit</text>
+<polyline points="1100,572 1154,572" class="wire arrow"/>
+<text x="1130" y="592" class="small" text-anchor="middle">result</text>
+<polyline points="1245,540 1245,450 1040,450 1040,494" class="wire arrow"/>
+<text x="1133" y="442" class="small" text-anchor="start">operand bit, inverted</text>
+<polyline points="140,290 140,370 930,370 930,494" class="wire arrow"/>
+<text x="560" y="362" class="small" text-anchor="middle">PC bit</text>
+<polyline points="985,500 985,240 826,240" class="wire arrow"/>
+<text x="905" y="232" class="small" text-anchor="middle">PC + 1, or</text>
+<polyline points="1125,572 1125,268 826,268" class="wire arrow"/>
+<text x="1055" y="260" class="small" text-anchor="middle">the bit of c</text>
+<polyline points="680,290 680,334 220,334 220,296" class="wire arrow"/>
+<text x="560" y="326" class="small" text-anchor="middle">next PC bit</text>
+<polyline points="770,296 770,394" class="wire both"/>
+<polyline points="1000,607 1000,627" class="wire both"/>
+<text x="40" y="780" class="head" text-anchor="start">2. The video: how the pixels move</text>
+<rect x="40" y="820" width="190" height="100" rx="3" class="chip"/>
+<text x="135" y="842" class="name" text-anchor="middle">Clocks</text>
+<text x="135" y="860" class="small" text-anchor="middle">U20, U21</text>
+<text x="135" y="876" class="small" text-anchor="middle">MASTER: 21.477 MHz</text>
+<text x="135" y="892" class="small" text-anchor="middle">pixels and CPU: / 4</text>
+<text x="135" y="908" class="small" text-anchor="middle">color: / 6</text>
+<rect x="40" y="990" width="190" height="84" rx="3" class="chip"/>
+<text x="135" y="1012" class="name" text-anchor="middle">Beam counters</text>
+<text x="135" y="1030" class="small" text-anchor="middle">U22-U24</text>
+<text x="135" y="1046" class="small" text-anchor="middle">342 pixels a line</text>
+<text x="135" y="1062" class="small" text-anchor="middle">262 lines a frame</text>
+<rect x="300" y="990" width="190" height="84" rx="3" class="chip"/>
+<text x="395" y="1012" class="name" text-anchor="middle">Address switch</text>
+<text x="395" y="1030" class="small" text-anchor="middle">U25-U28: 4 x 74HC157</text>
+<text x="395" y="1046" class="small" text-anchor="middle">beam, or CPU</text>
+<rect x="560" y="990" width="170" height="84" rx="3" class="chip"/>
+<text x="645" y="1012" class="name" text-anchor="middle">RAM</text>
+<text x="645" y="1030" class="small" text-anchor="middle">U40</text>
+<text x="645" y="1046" class="small" text-anchor="middle">program and picture</text>
+<rect x="790" y="990" width="190" height="84" rx="3" class="chip"/>
+<text x="885" y="1012" class="name" text-anchor="middle">Two pixels, then one</text>
+<text x="885" y="1030" class="small" text-anchor="middle">U29: 74HC574</text>
+<text x="885" y="1046" class="small" text-anchor="middle">U30: 74HC157</text>
+<rect x="1050" y="990" width="150" height="84" rx="3" class="chip"/>
+<text x="1125" y="1012" class="name" text-anchor="middle">Picks a wave</text>
+<text x="1125" y="1030" class="small" text-anchor="middle">U31: 74HC151</text>
+<rect x="1330" y="990" width="230" height="84" rx="3" class="chip"/>
+<text x="1445" y="1012" class="name" text-anchor="middle">Resistors</text>
+<text x="1445" y="1030" class="small" text-anchor="middle">wave, brightness, sync, burst</text>
+<text x="1445" y="1046" class="small" text-anchor="middle">to the TV</text>
+<rect x="300" y="1130" width="190" height="60" rx="3" class="chip"/>
+<text x="395" y="1152" class="name" text-anchor="middle">Sync and burst</text>
+<text x="395" y="1170" class="small" text-anchor="middle">U32, U34-U37</text>
+<polyline points="135,920 135,984" class="wire arrow"/>
+<polyline points="230,1032 294,1032" class="wire arrow"/>
+<polyline points="490,1032 554,1032" class="thick arrow"/>
+<polyline points="730,1032 784,1032" class="thick arrow"/>
+<polyline points="980,1020 1044,1020" class="wire arrow"/>
+<text x="1012" y="1012" class="small" text-anchor="middle">3 bits</text>
+<polyline points="1200,1032 1324,1032" class="wire arrow"/>
+<polyline points="980,1058 1015,1058 1015,1100 1265,1100 1265,1058 1324,1058" class="wire arrow"/>
+<text x="1140" y="1094" class="small" text-anchor="middle">1 bit: brightness</text>
+<polyline points="230,870 1125,870 1125,984" class="wire arrow"/>
+<text x="1110" y="862" class="small" text-anchor="end">6 delays of the color wave</text>
+<polyline points="135,1074 135,1160 294,1160" class="wire arrow"/>
+<polyline points="490,1160 1445,1160 1445,1080" class="wire arrow"/>
+<text x="40" y="1222" class="note" text-anchor="start">The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.</text>
+<text x="40" y="1280" class="head" text-anchor="start">3. Every connection</text>
+<text x="40" y="1304" class="note" text-anchor="start">Wires with the same name are connected. The number is the pin of the DIP package. A bar means active low; n.c. is left unconnected.</text>
+<text x="1040" y="1280" class="bus" text-anchor="start">A0-A16, D0-D7: buses</text>
+<text x="1200" y="1280" class="clock" text-anchor="start">clocks</text>
+<text x="1265" y="1280" class="net" text-anchor="start">control and data bits</text>
+<text x="1420" y="1280" class="power" text-anchor="start">supply</text>
+<text x="40" y="1356" class="head" text-anchor="start">The CPU</text>
+<text x="230" y="1376" class="name" text-anchor="middle">U1  74HC595</text>
+<text x="230" y="1392" class="small" text-anchor="middle">Program counter, high</text>
+<rect x="155" y="1400" width="150" height="194" rx="3" class="chip"/>
+<polyline points="129,1417 155,1417" class="wire"/>
+<text x="151" y="1414" class="pin" text-anchor="end">14</text>
+<text x="161" y="1421" class="label" text-anchor="start">SER</text>
+<text x="125" y="1421" class="net" text-anchor="end">PC_IN</text>
+<polyline points="129,1437 155,1437" class="wire"/>
+<text x="151" y="1434" class="pin" text-anchor="end">11</text>
+<text x="161" y="1441" class="label" text-anchor="start">SRCLK</text>
+<text x="125" y="1441" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="129,1457 155,1457" class="wire"/>
+<text x="151" y="1454" class="pin" text-anchor="end">10</text>
+<text x="161" y="1461" class="label low" text-anchor="start">SRCLR</text>
+<text x="125" y="1461" class="net low" text-anchor="end">RESET</text>
+<polyline points="129,1477 155,1477" class="wire"/>
+<text x="151" y="1474" class="pin" text-anchor="end">12</text>
+<text x="161" y="1481" class="label" text-anchor="start">RCLK</text>
+<text x="125" y="1481" class="clock" text-anchor="end">RCLK</text>
+<polyline points="129,1497 155,1497" class="wire"/>
+<text x="151" y="1494" class="pin" text-anchor="end">13</text>
+<text x="161" y="1501" class="label low" text-anchor="start">OE</text>
+<text x="125" y="1501" class="net low" text-anchor="end">PC_OE</text>
+<polyline points="305,1417 331,1417" class="wire"/>
+<text x="309" y="1414" class="pin" text-anchor="start">15</text>
+<text x="299" y="1421" class="label" text-anchor="end">QA</text>
+<text x="335" y="1421" class="bus" text-anchor="start">A16</text>
+<polyline points="305,1437 331,1437" class="wire"/>
+<text x="309" y="1434" class="pin" text-anchor="start">1</text>
+<text x="299" y="1441" class="label" text-anchor="end">QB</text>
+<text x="335" y="1441" class="bus" text-anchor="start">A15</text>
+<polyline points="305,1457 331,1457" class="wire"/>
+<text x="309" y="1454" class="pin" text-anchor="start">2</text>
+<text x="299" y="1461" class="label" text-anchor="end">QC</text>
+<text x="335" y="1461" class="bus" text-anchor="start">A14</text>
+<polyline points="305,1477 331,1477" class="wire"/>
+<text x="309" y="1474" class="pin" text-anchor="start">3</text>
+<text x="299" y="1481" class="label" text-anchor="end">QD</text>
+<text x="335" y="1481" class="bus" text-anchor="start">A13</text>
+<polyline points="305,1497 331,1497" class="wire"/>
+<text x="309" y="1494" class="pin" text-anchor="start">4</text>
+<text x="299" y="1501" class="label" text-anchor="end">QE</text>
+<text x="335" y="1501" class="bus" text-anchor="start">A12</text>
+<polyline points="305,1517 331,1517" class="wire"/>
+<text x="309" y="1514" class="pin" text-anchor="start">5</text>
+<text x="299" y="1521" class="label" text-anchor="end">QF</text>
+<text x="335" y="1521" class="bus" text-anchor="start">A11</text>
+<polyline points="305,1537 331,1537" class="wire"/>
+<text x="309" y="1534" class="pin" text-anchor="start">6</text>
+<text x="299" y="1541" class="label" text-anchor="end">QG</text>
+<text x="335" y="1541" class="bus" text-anchor="start">A10</text>
+<polyline points="305,1557 331,1557" class="wire"/>
+<text x="309" y="1554" class="pin" text-anchor="start">7</text>
+<text x="299" y="1561" class="label" text-anchor="end">QH</text>
+<text x="335" y="1561" class="bus" text-anchor="start">A9</text>
+<polyline points="305,1577 331,1577" class="wire"/>
+<text x="309" y="1574" class="pin" text-anchor="start">9</text>
+<text x="299" y="1581" class="label" text-anchor="end">QH'</text>
+<text x="335" y="1581" class="net" text-anchor="start">PC_8</text>
+<text x="610" y="1376" class="name" text-anchor="middle">U2  74HC595</text>
+<text x="610" y="1392" class="small" text-anchor="middle">Program counter, low</text>
+<rect x="535" y="1400" width="150" height="194" rx="3" class="chip"/>
+<polyline points="509,1417 535,1417" class="wire"/>
+<text x="531" y="1414" class="pin" text-anchor="end">14</text>
+<text x="541" y="1421" class="label" text-anchor="start">SER</text>
+<text x="505" y="1421" class="net" text-anchor="end">PC_8</text>
+<polyline points="509,1437 535,1437" class="wire"/>
+<text x="531" y="1434" class="pin" text-anchor="end">11</text>
+<text x="541" y="1441" class="label" text-anchor="start">SRCLK</text>
+<text x="505" y="1441" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="509,1457 535,1457" class="wire"/>
+<text x="531" y="1454" class="pin" text-anchor="end">10</text>
+<text x="541" y="1461" class="label low" text-anchor="start">SRCLR</text>
+<text x="505" y="1461" class="net low" text-anchor="end">RESET</text>
+<polyline points="509,1477 535,1477" class="wire"/>
+<text x="531" y="1474" class="pin" text-anchor="end">12</text>
+<text x="541" y="1481" class="label" text-anchor="start">RCLK</text>
+<text x="505" y="1481" class="clock" text-anchor="end">RCLK</text>
+<polyline points="509,1497 535,1497" class="wire"/>
+<text x="531" y="1494" class="pin" text-anchor="end">13</text>
+<text x="541" y="1501" class="label low" text-anchor="start">OE</text>
+<text x="505" y="1501" class="net low" text-anchor="end">PC_OE</text>
+<polyline points="685,1417 711,1417" class="wire"/>
+<text x="689" y="1414" class="pin" text-anchor="start">15</text>
+<text x="679" y="1421" class="label" text-anchor="end">QA</text>
+<text x="715" y="1421" class="bus" text-anchor="start">A8</text>
+<polyline points="685,1437 711,1437" class="wire"/>
+<text x="689" y="1434" class="pin" text-anchor="start">1</text>
+<text x="679" y="1441" class="label" text-anchor="end">QB</text>
+<text x="715" y="1441" class="bus" text-anchor="start">A7</text>
+<polyline points="685,1457 711,1457" class="wire"/>
+<text x="689" y="1454" class="pin" text-anchor="start">2</text>
+<text x="679" y="1461" class="label" text-anchor="end">QC</text>
+<text x="715" y="1461" class="bus" text-anchor="start">A6</text>
+<polyline points="685,1477 711,1477" class="wire"/>
+<text x="689" y="1474" class="pin" text-anchor="start">3</text>
+<text x="679" y="1481" class="label" text-anchor="end">QD</text>
+<text x="715" y="1481" class="bus" text-anchor="start">A5</text>
+<polyline points="685,1497 711,1497" class="wire"/>
+<text x="689" y="1494" class="pin" text-anchor="start">4</text>
+<text x="679" y="1501" class="label" text-anchor="end">QE</text>
+<text x="715" y="1501" class="bus" text-anchor="start">A4</text>
+<polyline points="685,1517 711,1517" class="wire"/>
+<text x="689" y="1514" class="pin" text-anchor="start">5</text>
+<text x="679" y="1521" class="label" text-anchor="end">QF</text>
+<text x="715" y="1521" class="bus" text-anchor="start">A3</text>
+<polyline points="685,1537 711,1537" class="wire"/>
+<text x="689" y="1534" class="pin" text-anchor="start">6</text>
+<text x="679" y="1541" class="label" text-anchor="end">QG</text>
+<text x="715" y="1541" class="bus" text-anchor="start">A2</text>
+<polyline points="685,1557 711,1557" class="wire"/>
+<text x="689" y="1554" class="pin" text-anchor="start">7</text>
+<text x="679" y="1561" class="label" text-anchor="end">QH</text>
+<text x="715" y="1561" class="bus" text-anchor="start">A1</text>
+<polyline points="685,1577 711,1577" class="wire"/>
+<text x="689" y="1574" class="pin" text-anchor="start">9</text>
+<text x="679" y="1581" class="label" text-anchor="end">QH'</text>
+<text x="715" y="1581" class="net" text-anchor="start">PC_BIT</text>
+<text x="990" y="1376" class="name" text-anchor="middle">U3  74HC595</text>
+<text x="990" y="1392" class="small" text-anchor="middle">Operand, high</text>
+<rect x="915" y="1400" width="150" height="194" rx="3" class="chip"/>
+<polyline points="889,1417 915,1417" class="wire"/>
+<text x="911" y="1414" class="pin" text-anchor="end">14</text>
+<text x="921" y="1421" class="label" text-anchor="start">SER</text>
+<text x="885" y="1421" class="net" text-anchor="end">DIFF</text>
+<polyline points="889,1437 915,1437" class="wire"/>
+<text x="911" y="1434" class="pin" text-anchor="end">11</text>
+<text x="921" y="1441" class="label" text-anchor="start">SRCLK</text>
+<text x="885" y="1441" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="889,1457 915,1457" class="wire"/>
+<text x="911" y="1454" class="pin" text-anchor="end">10</text>
+<text x="921" y="1461" class="label low" text-anchor="start">SRCLR</text>
+<text x="885" y="1461" class="power" text-anchor="end">VCC</text>
+<polyline points="889,1477 915,1477" class="wire"/>
+<text x="911" y="1474" class="pin" text-anchor="end">12</text>
+<text x="921" y="1481" class="label" text-anchor="start">RCLK</text>
+<text x="885" y="1481" class="clock" text-anchor="end">RCLK</text>
+<polyline points="889,1497 915,1497" class="wire"/>
+<text x="911" y="1494" class="pin" text-anchor="end">13</text>
+<text x="921" y="1501" class="label low" text-anchor="start">OE</text>
+<text x="885" y="1501" class="net low" text-anchor="end">WRITE_HIGH</text>
+<polyline points="1065,1417 1091,1417" class="wire"/>
+<text x="1069" y="1414" class="pin" text-anchor="start">15</text>
+<text x="1059" y="1421" class="label" text-anchor="end">QA</text>
+<text x="1095" y="1421" class="bus" text-anchor="start">D7</text>
+<polyline points="1065,1437 1091,1437" class="wire"/>
+<text x="1069" y="1434" class="pin" text-anchor="start">1</text>
+<text x="1059" y="1441" class="label" text-anchor="end">QB</text>
+<text x="1095" y="1441" class="bus" text-anchor="start">D6</text>
+<polyline points="1065,1457 1091,1457" class="wire"/>
+<text x="1069" y="1454" class="pin" text-anchor="start">2</text>
+<text x="1059" y="1461" class="label" text-anchor="end">QC</text>
+<text x="1095" y="1461" class="bus" text-anchor="start">D5</text>
+<polyline points="1065,1477 1091,1477" class="wire"/>
+<text x="1069" y="1474" class="pin" text-anchor="start">3</text>
+<text x="1059" y="1481" class="label" text-anchor="end">QD</text>
+<text x="1095" y="1481" class="bus" text-anchor="start">D4</text>
+<polyline points="1065,1497 1091,1497" class="wire"/>
+<text x="1069" y="1494" class="pin" text-anchor="start">4</text>
+<text x="1059" y="1501" class="label" text-anchor="end">QE</text>
+<text x="1095" y="1501" class="bus" text-anchor="start">D3</text>
+<polyline points="1065,1517 1091,1517" class="wire"/>
+<text x="1069" y="1514" class="pin" text-anchor="start">5</text>
+<text x="1059" y="1521" class="label" text-anchor="end">QF</text>
+<text x="1095" y="1521" class="bus" text-anchor="start">D2</text>
+<polyline points="1065,1537 1091,1537" class="wire"/>
+<text x="1069" y="1534" class="pin" text-anchor="start">6</text>
+<text x="1059" y="1541" class="label" text-anchor="end">QG</text>
+<text x="1095" y="1541" class="bus" text-anchor="start">D1</text>
+<polyline points="1065,1557 1091,1557" class="wire"/>
+<text x="1069" y="1554" class="pin" text-anchor="start">7</text>
+<text x="1059" y="1561" class="label" text-anchor="end">QH</text>
+<text x="1095" y="1561" class="bus" text-anchor="start">D0</text>
+<polyline points="1065,1577 1091,1577" class="wire"/>
+<text x="1069" y="1574" class="pin" text-anchor="start">9</text>
+<text x="1059" y="1581" class="label" text-anchor="end">QH'</text>
+<text x="1095" y="1581" class="net" text-anchor="start">OP_8</text>
+<text x="1370" y="1376" class="name" text-anchor="middle">U4  74HC595</text>
+<text x="1370" y="1392" class="small" text-anchor="middle">Operand, low</text>
+<rect x="1295" y="1400" width="150" height="194" rx="3" class="chip"/>
+<polyline points="1269,1417 1295,1417" class="wire"/>
+<text x="1291" y="1414" class="pin" text-anchor="end">14</text>
+<text x="1301" y="1421" class="label" text-anchor="start">SER</text>
+<text x="1265" y="1421" class="net" text-anchor="end">OP_8</text>
+<polyline points="1269,1437 1295,1437" class="wire"/>
+<text x="1291" y="1434" class="pin" text-anchor="end">11</text>
+<text x="1301" y="1441" class="label" text-anchor="start">SRCLK</text>
+<text x="1265" y="1441" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="1269,1457 1295,1457" class="wire"/>
+<text x="1291" y="1454" class="pin" text-anchor="end">10</text>
+<text x="1301" y="1461" class="label low" text-anchor="start">SRCLR</text>
+<text x="1265" y="1461" class="power" text-anchor="end">VCC</text>
+<polyline points="1269,1477 1295,1477" class="wire"/>
+<text x="1291" y="1474" class="pin" text-anchor="end">12</text>
+<text x="1301" y="1481" class="label" text-anchor="start">RCLK</text>
+<text x="1265" y="1481" class="clock" text-anchor="end">RCLK</text>
+<polyline points="1269,1497 1295,1497" class="wire"/>
+<text x="1291" y="1494" class="pin" text-anchor="end">13</text>
+<text x="1301" y="1501" class="label low" text-anchor="start">OE</text>
+<text x="1265" y="1501" class="net low" text-anchor="end">WRITE_LOW</text>
+<polyline points="1445,1417 1471,1417" class="wire"/>
+<text x="1449" y="1414" class="pin" text-anchor="start">15</text>
+<text x="1439" y="1421" class="label" text-anchor="end">QA</text>
+<text x="1475" y="1421" class="bus" text-anchor="start">D7</text>
+<polyline points="1445,1437 1471,1437" class="wire"/>
+<text x="1449" y="1434" class="pin" text-anchor="start">1</text>
+<text x="1439" y="1441" class="label" text-anchor="end">QB</text>
+<text x="1475" y="1441" class="bus" text-anchor="start">D6</text>
+<polyline points="1445,1457 1471,1457" class="wire"/>
+<text x="1449" y="1454" class="pin" text-anchor="start">2</text>
+<text x="1439" y="1461" class="label" text-anchor="end">QC</text>
+<text x="1475" y="1461" class="bus" text-anchor="start">D5</text>
+<polyline points="1445,1477 1471,1477" class="wire"/>
+<text x="1449" y="1474" class="pin" text-anchor="start">3</text>
+<text x="1439" y="1481" class="label" text-anchor="end">QD</text>
+<text x="1475" y="1481" class="bus" text-anchor="start">D4</text>
+<polyline points="1445,1497 1471,1497" class="wire"/>
+<text x="1449" y="1494" class="pin" text-anchor="start">4</text>
+<text x="1439" y="1501" class="label" text-anchor="end">QE</text>
+<text x="1475" y="1501" class="bus" text-anchor="start">D3</text>
+<polyline points="1445,1517 1471,1517" class="wire"/>
+<text x="1449" y="1514" class="pin" text-anchor="start">5</text>
+<text x="1439" y="1521" class="label" text-anchor="end">QF</text>
+<text x="1475" y="1521" class="bus" text-anchor="start">D2</text>
+<polyline points="1445,1537 1471,1537" class="wire"/>
+<text x="1449" y="1534" class="pin" text-anchor="start">6</text>
+<text x="1439" y="1541" class="label" text-anchor="end">QG</text>
+<text x="1475" y="1541" class="bus" text-anchor="start">D1</text>
+<polyline points="1445,1557 1471,1557" class="wire"/>
+<text x="1449" y="1554" class="pin" text-anchor="start">7</text>
+<text x="1439" y="1561" class="label" text-anchor="end">QH</text>
+<text x="1475" y="1561" class="bus" text-anchor="start">D0</text>
+<polyline points="1445,1577 1471,1577" class="wire"/>
+<text x="1449" y="1574" class="pin" text-anchor="start">9</text>
+<text x="1439" y="1581" class="label" text-anchor="end">QH'</text>
+<text x="1475" y="1581" class="net" text-anchor="start">OP_BIT</text>
+<text x="230" y="1650" class="name" text-anchor="middle">U5  74HC574</text>
+<text x="230" y="1666" class="small" text-anchor="middle">Target address, low</text>
+<rect x="155" y="1674" width="150" height="214" rx="3" class="chip"/>
+<polyline points="129,1691 155,1691" class="wire"/>
+<text x="151" y="1688" class="pin" text-anchor="end">2</text>
+<text x="161" y="1695" class="label" text-anchor="start">D1</text>
+<text x="125" y="1695" class="bus" text-anchor="end">D0</text>
+<polyline points="129,1711 155,1711" class="wire"/>
+<text x="151" y="1708" class="pin" text-anchor="end">3</text>
+<text x="161" y="1715" class="label" text-anchor="start">D2</text>
+<text x="125" y="1715" class="bus" text-anchor="end">D1</text>
+<polyline points="129,1731 155,1731" class="wire"/>
+<text x="151" y="1728" class="pin" text-anchor="end">4</text>
+<text x="161" y="1735" class="label" text-anchor="start">D3</text>
+<text x="125" y="1735" class="bus" text-anchor="end">D2</text>
+<polyline points="129,1751 155,1751" class="wire"/>
+<text x="151" y="1748" class="pin" text-anchor="end">5</text>
+<text x="161" y="1755" class="label" text-anchor="start">D4</text>
+<text x="125" y="1755" class="bus" text-anchor="end">D3</text>
+<polyline points="129,1771 155,1771" class="wire"/>
+<text x="151" y="1768" class="pin" text-anchor="end">6</text>
+<text x="161" y="1775" class="label" text-anchor="start">D5</text>
+<text x="125" y="1775" class="bus" text-anchor="end">D4</text>
+<polyline points="129,1791 155,1791" class="wire"/>
+<text x="151" y="1788" class="pin" text-anchor="end">7</text>
+<text x="161" y="1795" class="label" text-anchor="start">D6</text>
+<text x="125" y="1795" class="bus" text-anchor="end">D5</text>
+<polyline points="129,1811 155,1811" class="wire"/>
+<text x="151" y="1808" class="pin" text-anchor="end">8</text>
+<text x="161" y="1815" class="label" text-anchor="start">D7</text>
+<text x="125" y="1815" class="bus" text-anchor="end">D6</text>
+<polyline points="129,1831 155,1831" class="wire"/>
+<text x="151" y="1828" class="pin" text-anchor="end">9</text>
+<text x="161" y="1835" class="label" text-anchor="start">D8</text>
+<text x="125" y="1835" class="bus" text-anchor="end">D7</text>
+<polyline points="129,1851 155,1851" class="wire"/>
+<text x="151" y="1848" class="pin" text-anchor="end">11</text>
+<text x="161" y="1855" class="label" text-anchor="start">CLK</text>
+<text x="125" y="1855" class="clock" text-anchor="end">LOAD_LOW</text>
+<polyline points="129,1871 155,1871" class="wire"/>
+<text x="151" y="1868" class="pin" text-anchor="end">1</text>
+<text x="161" y="1875" class="label low" text-anchor="start">OE</text>
+<text x="125" y="1875" class="net low" text-anchor="end">TARGET_OE</text>
+<polyline points="305,1691 331,1691" class="wire"/>
+<text x="309" y="1688" class="pin" text-anchor="start">19</text>
+<text x="299" y="1695" class="label" text-anchor="end">Q1</text>
+<text x="335" y="1695" class="bus" text-anchor="start">A1</text>
+<polyline points="305,1711 331,1711" class="wire"/>
+<text x="309" y="1708" class="pin" text-anchor="start">18</text>
+<text x="299" y="1715" class="label" text-anchor="end">Q2</text>
+<text x="335" y="1715" class="bus" text-anchor="start">A2</text>
+<polyline points="305,1731 331,1731" class="wire"/>
+<text x="309" y="1728" class="pin" text-anchor="start">17</text>
+<text x="299" y="1735" class="label" text-anchor="end">Q3</text>
+<text x="335" y="1735" class="bus" text-anchor="start">A3</text>
+<polyline points="305,1751 331,1751" class="wire"/>
+<text x="309" y="1748" class="pin" text-anchor="start">16</text>
+<text x="299" y="1755" class="label" text-anchor="end">Q4</text>
+<text x="335" y="1755" class="bus" text-anchor="start">A4</text>
+<polyline points="305,1771 331,1771" class="wire"/>
+<text x="309" y="1768" class="pin" text-anchor="start">15</text>
+<text x="299" y="1775" class="label" text-anchor="end">Q5</text>
+<text x="335" y="1775" class="bus" text-anchor="start">A5</text>
+<polyline points="305,1791 331,1791" class="wire"/>
+<text x="309" y="1788" class="pin" text-anchor="start">14</text>
+<text x="299" y="1795" class="label" text-anchor="end">Q6</text>
+<text x="335" y="1795" class="bus" text-anchor="start">A6</text>
+<polyline points="305,1811 331,1811" class="wire"/>
+<text x="309" y="1808" class="pin" text-anchor="start">13</text>
+<text x="299" y="1815" class="label" text-anchor="end">Q7</text>
+<text x="335" y="1815" class="bus" text-anchor="start">A7</text>
+<polyline points="305,1831 331,1831" class="wire"/>
+<text x="309" y="1828" class="pin" text-anchor="start">12</text>
+<text x="299" y="1835" class="label" text-anchor="end">Q8</text>
+<text x="335" y="1835" class="bus" text-anchor="start">A8</text>
+<text x="610" y="1650" class="name" text-anchor="middle">U6  74HC574</text>
+<text x="610" y="1666" class="small" text-anchor="middle">Target address, high</text>
+<rect x="535" y="1674" width="150" height="214" rx="3" class="chip"/>
+<polyline points="509,1691 535,1691" class="wire"/>
+<text x="531" y="1688" class="pin" text-anchor="end">2</text>
+<text x="541" y="1695" class="label" text-anchor="start">D1</text>
+<text x="505" y="1695" class="bus" text-anchor="end">D0</text>
+<polyline points="509,1711 535,1711" class="wire"/>
+<text x="531" y="1708" class="pin" text-anchor="end">3</text>
+<text x="541" y="1715" class="label" text-anchor="start">D2</text>
+<text x="505" y="1715" class="bus" text-anchor="end">D1</text>
+<polyline points="509,1731 535,1731" class="wire"/>
+<text x="531" y="1728" class="pin" text-anchor="end">4</text>
+<text x="541" y="1735" class="label" text-anchor="start">D3</text>
+<text x="505" y="1735" class="bus" text-anchor="end">D2</text>
+<polyline points="509,1751 535,1751" class="wire"/>
+<text x="531" y="1748" class="pin" text-anchor="end">5</text>
+<text x="541" y="1755" class="label" text-anchor="start">D4</text>
+<text x="505" y="1755" class="bus" text-anchor="end">D3</text>
+<polyline points="509,1771 535,1771" class="wire"/>
+<text x="531" y="1768" class="pin" text-anchor="end">6</text>
+<text x="541" y="1775" class="label" text-anchor="start">D5</text>
+<text x="505" y="1775" class="bus" text-anchor="end">D4</text>
+<polyline points="509,1791 535,1791" class="wire"/>
+<text x="531" y="1788" class="pin" text-anchor="end">7</text>
+<text x="541" y="1795" class="label" text-anchor="start">D6</text>
+<text x="505" y="1795" class="bus" text-anchor="end">D5</text>
+<polyline points="509,1811 535,1811" class="wire"/>
+<text x="531" y="1808" class="pin" text-anchor="end">8</text>
+<text x="541" y="1815" class="label" text-anchor="start">D7</text>
+<text x="505" y="1815" class="bus" text-anchor="end">D6</text>
+<polyline points="509,1831 535,1831" class="wire"/>
+<text x="531" y="1828" class="pin" text-anchor="end">9</text>
+<text x="541" y="1835" class="label" text-anchor="start">D8</text>
+<text x="505" y="1835" class="bus" text-anchor="end">D7</text>
+<polyline points="509,1851 535,1851" class="wire"/>
+<text x="531" y="1848" class="pin" text-anchor="end">11</text>
+<text x="541" y="1855" class="label" text-anchor="start">CLK</text>
+<text x="505" y="1855" class="clock" text-anchor="end">LOAD_HIGH</text>
+<polyline points="509,1871 535,1871" class="wire"/>
+<text x="531" y="1868" class="pin" text-anchor="end">1</text>
+<text x="541" y="1875" class="label low" text-anchor="start">OE</text>
+<text x="505" y="1875" class="net low" text-anchor="end">TARGET_OE</text>
+<polyline points="685,1691 711,1691" class="wire"/>
+<text x="689" y="1688" class="pin" text-anchor="start">19</text>
+<text x="679" y="1695" class="label" text-anchor="end">Q1</text>
+<text x="715" y="1695" class="bus" text-anchor="start">A9</text>
+<polyline points="685,1711 711,1711" class="wire"/>
+<text x="689" y="1708" class="pin" text-anchor="start">18</text>
+<text x="679" y="1715" class="label" text-anchor="end">Q2</text>
+<text x="715" y="1715" class="bus" text-anchor="start">A10</text>
+<polyline points="685,1731 711,1731" class="wire"/>
+<text x="689" y="1728" class="pin" text-anchor="start">17</text>
+<text x="679" y="1735" class="label" text-anchor="end">Q3</text>
+<text x="715" y="1735" class="bus" text-anchor="start">A11</text>
+<polyline points="685,1751 711,1751" class="wire"/>
+<text x="689" y="1748" class="pin" text-anchor="start">16</text>
+<text x="679" y="1755" class="label" text-anchor="end">Q4</text>
+<text x="715" y="1755" class="bus" text-anchor="start">A12</text>
+<polyline points="685,1771 711,1771" class="wire"/>
+<text x="689" y="1768" class="pin" text-anchor="start">15</text>
+<text x="679" y="1775" class="label" text-anchor="end">Q5</text>
+<text x="715" y="1775" class="bus" text-anchor="start">A13</text>
+<polyline points="685,1791 711,1791" class="wire"/>
+<text x="689" y="1788" class="pin" text-anchor="start">14</text>
+<text x="679" y="1795" class="label" text-anchor="end">Q6</text>
+<text x="715" y="1795" class="bus" text-anchor="start">A14</text>
+<polyline points="685,1811 711,1811" class="wire"/>
+<text x="689" y="1808" class="pin" text-anchor="start">13</text>
+<text x="679" y="1815" class="label" text-anchor="end">Q7</text>
+<text x="715" y="1815" class="bus" text-anchor="start">A15</text>
+<polyline points="685,1831 711,1831" class="wire"/>
+<text x="689" y="1828" class="pin" text-anchor="start">12</text>
+<text x="679" y="1835" class="label" text-anchor="end">Q8</text>
+<text x="715" y="1835" class="bus" text-anchor="start">A16</text>
+<text x="990" y="1650" class="name" text-anchor="middle">U7  74HC161</text>
+<text x="990" y="1666" class="small" text-anchor="middle">Bit counter</text>
+<rect x="915" y="1674" width="150" height="194" rx="3" class="chip"/>
+<polyline points="889,1691 915,1691" class="wire"/>
+<text x="911" y="1688" class="pin" text-anchor="end">2</text>
+<text x="921" y="1695" class="label" text-anchor="start">CLK</text>
+<text x="885" y="1695" class="clock" text-anchor="end">CLK_LATE</text>
+<polyline points="889,1711 915,1711" class="wire"/>
+<text x="911" y="1708" class="pin" text-anchor="end">1</text>
+<text x="921" y="1715" class="label low" text-anchor="start">CLR</text>
+<text x="885" y="1715" class="net low" text-anchor="end">RESET</text>
+<polyline points="889,1731 915,1731" class="wire"/>
+<text x="911" y="1728" class="pin" text-anchor="end">9</text>
+<text x="921" y="1735" class="label low" text-anchor="start">LOAD</text>
+<text x="885" y="1735" class="net" text-anchor="end">SERIAL</text>
+<polyline points="889,1751 915,1751" class="wire"/>
+<text x="911" y="1748" class="pin" text-anchor="end">7</text>
+<text x="921" y="1755" class="label" text-anchor="start">ENP</text>
+<text x="885" y="1755" class="power" text-anchor="end">VCC</text>
+<polyline points="889,1771 915,1771" class="wire"/>
+<text x="911" y="1768" class="pin" text-anchor="end">10</text>
+<text x="921" y="1775" class="label" text-anchor="start">ENT</text>
+<text x="885" y="1775" class="power" text-anchor="end">VCC</text>
+<polyline points="889,1791 915,1791" class="wire"/>
+<text x="911" y="1788" class="pin" text-anchor="end">3</text>
+<text x="921" y="1795" class="label" text-anchor="start">A</text>
+<text x="885" y="1795" class="power" text-anchor="end">GND</text>
+<polyline points="889,1811 915,1811" class="wire"/>
+<text x="911" y="1808" class="pin" text-anchor="end">4</text>
+<text x="921" y="1815" class="label" text-anchor="start">B</text>
+<text x="885" y="1815" class="power" text-anchor="end">GND</text>
+<polyline points="889,1831 915,1831" class="wire"/>
+<text x="911" y="1828" class="pin" text-anchor="end">5</text>
+<text x="921" y="1835" class="label" text-anchor="start">C</text>
+<text x="885" y="1835" class="power" text-anchor="end">GND</text>
+<polyline points="889,1851 915,1851" class="wire"/>
+<text x="911" y="1848" class="pin" text-anchor="end">6</text>
+<text x="921" y="1855" class="label" text-anchor="start">D</text>
+<text x="885" y="1855" class="net low" text-anchor="end">A0</text>
+<polyline points="1065,1691 1091,1691" class="wire"/>
+<text x="1069" y="1688" class="pin" text-anchor="start">14</text>
+<text x="1059" y="1695" class="label" text-anchor="end">QA</text>
+<text x="1095" y="1695" class="net" text-anchor="start">BIT0</text>
+<polyline points="1065,1711 1091,1711" class="wire"/>
+<text x="1069" y="1708" class="pin" text-anchor="start">13</text>
+<text x="1059" y="1715" class="label" text-anchor="end">QB</text>
+<text x="1095" y="1715" class="net" text-anchor="start">BIT1</text>
+<polyline points="1065,1731 1091,1731" class="wire"/>
+<text x="1069" y="1728" class="pin" text-anchor="start">12</text>
+<text x="1059" y="1735" class="label" text-anchor="end">QC</text>
+<text x="1095" y="1735" class="net" text-anchor="start">BIT2</text>
+<polyline points="1065,1751 1091,1751" class="wire"/>
+<text x="1069" y="1748" class="pin" text-anchor="start">11</text>
+<text x="1059" y="1755" class="label" text-anchor="end">QD</text>
+<text x="1095" y="1755" class="bus" text-anchor="start">A0</text>
+<polyline points="1065,1771 1091,1771" class="wire"/>
+<text x="1069" y="1768" class="pin" text-anchor="start">15</text>
+<text x="1059" y="1775" class="label" text-anchor="end">RCO</text>
+<text x="1095" y="1775" class="net" text-anchor="start">LAST</text>
+<text x="1370" y="1650" class="name" text-anchor="middle">U8  74HC161</text>
+<text x="1370" y="1666" class="small" text-anchor="middle">Step counter, 10 to 15</text>
+<rect x="1295" y="1674" width="150" height="194" rx="3" class="chip"/>
+<polyline points="1269,1691 1295,1691" class="wire"/>
+<text x="1291" y="1688" class="pin" text-anchor="end">2</text>
+<text x="1301" y="1695" class="label" text-anchor="start">CLK</text>
+<text x="1265" y="1695" class="clock" text-anchor="end">CLK_LATE</text>
+<polyline points="1269,1711 1295,1711" class="wire"/>
+<text x="1291" y="1708" class="pin" text-anchor="end">1</text>
+<text x="1301" y="1715" class="label low" text-anchor="start">CLR</text>
+<text x="1265" y="1715" class="power" text-anchor="end">VCC</text>
+<polyline points="1269,1731 1295,1731" class="wire"/>
+<text x="1291" y="1728" class="pin" text-anchor="end">9</text>
+<text x="1301" y="1735" class="label low" text-anchor="start">LOAD</text>
+<text x="1265" y="1735" class="net low" text-anchor="end">STEP_LOAD</text>
+<polyline points="1269,1751 1295,1751" class="wire"/>
+<text x="1291" y="1748" class="pin" text-anchor="end">7</text>
+<text x="1301" y="1755" class="label" text-anchor="start">ENP</text>
+<text x="1265" y="1755" class="bus" text-anchor="end">A0</text>
+<polyline points="1269,1771 1295,1771" class="wire"/>
+<text x="1291" y="1768" class="pin" text-anchor="end">10</text>
+<text x="1301" y="1775" class="label" text-anchor="start">ENT</text>
+<text x="1265" y="1775" class="net" text-anchor="end">STEP_EN</text>
+<polyline points="1269,1791 1295,1791" class="wire"/>
+<text x="1291" y="1788" class="pin" text-anchor="end">3</text>
+<text x="1301" y="1795" class="label" text-anchor="start">A</text>
+<text x="1265" y="1795" class="power" text-anchor="end">GND</text>
+<polyline points="1269,1811 1295,1811" class="wire"/>
+<text x="1291" y="1808" class="pin" text-anchor="end">4</text>
+<text x="1301" y="1815" class="label" text-anchor="start">B</text>
+<text x="1265" y="1815" class="power" text-anchor="end">VCC</text>
+<polyline points="1269,1831 1295,1831" class="wire"/>
+<text x="1291" y="1828" class="pin" text-anchor="end">5</text>
+<text x="1301" y="1835" class="label" text-anchor="start">C</text>
+<text x="1265" y="1835" class="power" text-anchor="end">GND</text>
+<polyline points="1269,1851 1295,1851" class="wire"/>
+<text x="1291" y="1848" class="pin" text-anchor="end">6</text>
+<text x="1301" y="1855" class="label" text-anchor="start">D</text>
+<text x="1265" y="1855" class="power" text-anchor="end">VCC</text>
+<polyline points="1445,1691 1471,1691" class="wire"/>
+<text x="1449" y="1688" class="pin" text-anchor="start">14</text>
+<text x="1439" y="1695" class="label" text-anchor="end">QA</text>
+<text x="1475" y="1695" class="net" text-anchor="start">SERIAL</text>
+<polyline points="1445,1711 1471,1711" class="wire"/>
+<text x="1449" y="1708" class="pin" text-anchor="start">13</text>
+<text x="1439" y="1715" class="label" text-anchor="end">QB</text>
+<text x="1475" y="1715" class="net" text-anchor="start">STEP1</text>
+<polyline points="1445,1731 1471,1731" class="wire"/>
+<text x="1449" y="1728" class="pin" text-anchor="start">12</text>
+<text x="1439" y="1735" class="label" text-anchor="end">QC</text>
+<text x="1475" y="1735" class="net" text-anchor="start">STEP2</text>
+<polyline points="1445,1751 1471,1751" class="wire"/>
+<text x="1449" y="1748" class="pin" text-anchor="start">11</text>
+<text x="1439" y="1755" class="label" text-anchor="end">QD</text>
+<text x="1475" y="1755" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,1771 1471,1771" class="wire"/>
+<text x="1449" y="1768" class="pin" text-anchor="start">15</text>
+<text x="1439" y="1775" class="label" text-anchor="end">RCO</text>
+<text x="1475" y="1775" class="net" text-anchor="start">STEP_LAST</text>
+<text x="230" y="1944" class="name" text-anchor="middle">U9  74HC151</text>
+<text x="230" y="1960" class="small" text-anchor="middle">Picks one bit of the memory</text>
+<rect x="155" y="1968" width="150" height="254" rx="3" class="chip"/>
+<polyline points="129,1985 155,1985" class="wire"/>
+<text x="151" y="1982" class="pin" text-anchor="end">4</text>
+<text x="161" y="1989" class="label" text-anchor="start">D0</text>
+<text x="125" y="1989" class="bus" text-anchor="end">D0</text>
+<polyline points="129,2005 155,2005" class="wire"/>
+<text x="151" y="2002" class="pin" text-anchor="end">3</text>
+<text x="161" y="2009" class="label" text-anchor="start">D1</text>
+<text x="125" y="2009" class="bus" text-anchor="end">D1</text>
+<polyline points="129,2025 155,2025" class="wire"/>
+<text x="151" y="2022" class="pin" text-anchor="end">2</text>
+<text x="161" y="2029" class="label" text-anchor="start">D2</text>
+<text x="125" y="2029" class="bus" text-anchor="end">D2</text>
+<polyline points="129,2045 155,2045" class="wire"/>
+<text x="151" y="2042" class="pin" text-anchor="end">1</text>
+<text x="161" y="2049" class="label" text-anchor="start">D3</text>
+<text x="125" y="2049" class="bus" text-anchor="end">D3</text>
+<polyline points="129,2065 155,2065" class="wire"/>
+<text x="151" y="2062" class="pin" text-anchor="end">15</text>
+<text x="161" y="2069" class="label" text-anchor="start">D4</text>
+<text x="125" y="2069" class="bus" text-anchor="end">D4</text>
+<polyline points="129,2085 155,2085" class="wire"/>
+<text x="151" y="2082" class="pin" text-anchor="end">14</text>
+<text x="161" y="2089" class="label" text-anchor="start">D5</text>
+<text x="125" y="2089" class="bus" text-anchor="end">D5</text>
+<polyline points="129,2105 155,2105" class="wire"/>
+<text x="151" y="2102" class="pin" text-anchor="end">13</text>
+<text x="161" y="2109" class="label" text-anchor="start">D6</text>
+<text x="125" y="2109" class="bus" text-anchor="end">D6</text>
+<polyline points="129,2125 155,2125" class="wire"/>
+<text x="151" y="2122" class="pin" text-anchor="end">12</text>
+<text x="161" y="2129" class="label" text-anchor="start">D7</text>
+<text x="125" y="2129" class="bus" text-anchor="end">D7</text>
+<polyline points="129,2145 155,2145" class="wire"/>
+<text x="151" y="2142" class="pin" text-anchor="end">11</text>
+<text x="161" y="2149" class="label" text-anchor="start">A</text>
+<text x="125" y="2149" class="net" text-anchor="end">BIT0</text>
+<polyline points="129,2165 155,2165" class="wire"/>
+<text x="151" y="2162" class="pin" text-anchor="end">10</text>
+<text x="161" y="2169" class="label" text-anchor="start">B</text>
+<text x="125" y="2169" class="net" text-anchor="end">BIT1</text>
+<polyline points="129,2185 155,2185" class="wire"/>
+<text x="151" y="2182" class="pin" text-anchor="end">9</text>
+<text x="161" y="2189" class="label" text-anchor="start">C</text>
+<text x="125" y="2189" class="net" text-anchor="end">BIT2</text>
+<polyline points="129,2205 155,2205" class="wire"/>
+<text x="151" y="2202" class="pin" text-anchor="end">7</text>
+<text x="161" y="2209" class="label low" text-anchor="start">G</text>
+<text x="125" y="2209" class="power" text-anchor="end">GND</text>
+<polyline points="305,1985 331,1985" class="wire"/>
+<text x="309" y="1982" class="pin" text-anchor="start">5</text>
+<text x="299" y="1989" class="label" text-anchor="end">Y</text>
+<text x="335" y="1989" class="net" text-anchor="start">MEM_BIT</text>
+<polyline points="305,2005 331,2005" class="wire"/>
+<text x="309" y="2002" class="pin" text-anchor="start">6</text>
+<text x="299" y="2009" class="label" text-anchor="end">W</text>
+<text x="335" y="2009" class="nc" text-anchor="start">n.c.</text>
+<text x="610" y="1944" class="name" text-anchor="middle">U11  74HC153</text>
+<text x="610" y="1960" class="small" text-anchor="middle">Jump, and next PC bit</text>
+<rect x="535" y="1968" width="150" height="254" rx="3" class="chip"/>
+<polyline points="509,1985 535,1985" class="wire"/>
+<text x="531" y="1982" class="pin" text-anchor="end">6</text>
+<text x="541" y="1989" class="label" text-anchor="start">1C0</text>
+<text x="505" y="1989" class="net" text-anchor="end">JUMP</text>
+<polyline points="509,2005 535,2005" class="wire"/>
+<text x="531" y="2002" class="pin" text-anchor="end">5</text>
+<text x="541" y="2009" class="label" text-anchor="start">1C1</text>
+<text x="505" y="2009" class="net" text-anchor="end">LAST</text>
+<polyline points="509,2025 535,2025" class="wire"/>
+<text x="531" y="2022" class="pin" text-anchor="end">4</text>
+<text x="541" y="2029" class="label" text-anchor="start">1C2</text>
+<text x="505" y="2029" class="net" text-anchor="end">JUMP</text>
+<polyline points="509,2045 535,2045" class="wire"/>
+<text x="531" y="2042" class="pin" text-anchor="end">3</text>
+<text x="541" y="2049" class="label" text-anchor="start">1C3</text>
+<text x="505" y="2049" class="net" text-anchor="end">LAST</text>
+<polyline points="509,2065 535,2065" class="wire"/>
+<text x="531" y="2062" class="pin" text-anchor="end">10</text>
+<text x="541" y="2069" class="label" text-anchor="start">2C0</text>
+<text x="505" y="2069" class="net" text-anchor="end">PC_PLUS1</text>
+<polyline points="509,2085 535,2085" class="wire"/>
+<text x="531" y="2082" class="pin" text-anchor="end">11</text>
+<text x="541" y="2089" class="label" text-anchor="start">2C1</text>
+<text x="505" y="2089" class="net" text-anchor="end">PC_PLUS1</text>
+<polyline points="509,2105 535,2105" class="wire"/>
+<text x="531" y="2102" class="pin" text-anchor="end">12</text>
+<text x="541" y="2109" class="label" text-anchor="start">2C2</text>
+<text x="505" y="2109" class="power" text-anchor="end">GND</text>
+<polyline points="509,2125 535,2125" class="wire"/>
+<text x="531" y="2122" class="pin" text-anchor="end">13</text>
+<text x="541" y="2129" class="label" text-anchor="start">2C3</text>
+<text x="505" y="2129" class="power" text-anchor="end">VCC</text>
+<polyline points="509,2145 535,2145" class="wire"/>
+<text x="531" y="2142" class="pin" text-anchor="end">14</text>
+<text x="541" y="2149" class="label" text-anchor="start">A</text>
+<text x="505" y="2149" class="net" text-anchor="end">DIFF</text>
+<polyline points="509,2165 535,2165" class="wire"/>
+<text x="531" y="2162" class="pin" text-anchor="end">2</text>
+<text x="541" y="2169" class="label" text-anchor="start">B</text>
+<text x="505" y="2169" class="net" text-anchor="end">JUMPING</text>
+<polyline points="509,2185 535,2185" class="wire"/>
+<text x="531" y="2182" class="pin" text-anchor="end">1</text>
+<text x="541" y="2189" class="label low" text-anchor="start">1G</text>
+<text x="505" y="2189" class="power" text-anchor="end">GND</text>
+<polyline points="509,2205 535,2205" class="wire"/>
+<text x="531" y="2202" class="pin" text-anchor="end">15</text>
+<text x="541" y="2209" class="label low" text-anchor="start">2G</text>
+<text x="505" y="2209" class="power" text-anchor="end">GND</text>
+<polyline points="685,1985 711,1985" class="wire"/>
+<text x="689" y="1982" class="pin" text-anchor="start">7</text>
+<text x="679" y="1989" class="label" text-anchor="end">1Y</text>
+<text x="715" y="1989" class="net" text-anchor="start">JUMP_NEXT</text>
+<polyline points="685,2005 711,2005" class="wire"/>
+<text x="689" y="2002" class="pin" text-anchor="start">9</text>
+<text x="679" y="2009" class="label" text-anchor="end">2Y</text>
+<text x="715" y="2009" class="net" text-anchor="start">PC_IN</text>
+<text x="990" y="1944" class="name" text-anchor="middle">U10  74HC283</text>
+<text x="990" y="1960" class="small" text-anchor="middle">Memory - operand, and PC + 1</text>
+<rect x="915" y="1968" width="150" height="194" rx="3" class="chip"/>
+<polyline points="889,1985 915,1985" class="wire"/>
+<text x="911" y="1982" class="pin" text-anchor="end">5</text>
+<text x="921" y="1989" class="label" text-anchor="start">A1</text>
+<text x="885" y="1989" class="net" text-anchor="end">MEM_BIT</text>
+<polyline points="889,2005 915,2005" class="wire"/>
+<text x="911" y="2002" class="pin" text-anchor="end">6</text>
+<text x="921" y="2009" class="label" text-anchor="start">B1</text>
+<text x="885" y="2009" class="net" text-anchor="end">SUB_BIT</text>
+<polyline points="889,2025 915,2025" class="wire"/>
+<text x="911" y="2022" class="pin" text-anchor="end">3</text>
+<text x="921" y="2029" class="label" text-anchor="start">A2</text>
+<text x="885" y="2029" class="power" text-anchor="end">GND</text>
+<polyline points="889,2045 915,2045" class="wire"/>
+<text x="911" y="2042" class="pin" text-anchor="end">2</text>
+<text x="921" y="2049" class="label" text-anchor="start">B2</text>
+<text x="885" y="2049" class="power" text-anchor="end">GND</text>
+<polyline points="889,2065 915,2065" class="wire"/>
+<text x="911" y="2062" class="pin" text-anchor="end">14</text>
+<text x="921" y="2069" class="label" text-anchor="start">A3</text>
+<text x="885" y="2069" class="net" text-anchor="end">PC_BIT</text>
+<polyline points="889,2085 915,2085" class="wire"/>
+<text x="911" y="2082" class="pin" text-anchor="end">15</text>
+<text x="921" y="2089" class="label" text-anchor="start">B3</text>
+<text x="885" y="2089" class="net" text-anchor="end">PC_CARRY</text>
+<polyline points="889,2105 915,2105" class="wire"/>
+<text x="911" y="2102" class="pin" text-anchor="end">12</text>
+<text x="921" y="2109" class="label" text-anchor="start">A4</text>
+<text x="885" y="2109" class="power" text-anchor="end">GND</text>
+<polyline points="889,2125 915,2125" class="wire"/>
+<text x="911" y="2122" class="pin" text-anchor="end">11</text>
+<text x="921" y="2129" class="label" text-anchor="start">B4</text>
+<text x="885" y="2129" class="power" text-anchor="end">GND</text>
+<polyline points="889,2145 915,2145" class="wire"/>
+<text x="911" y="2142" class="pin" text-anchor="end">7</text>
+<text x="921" y="2149" class="label" text-anchor="start">C0</text>
+<text x="885" y="2149" class="net" text-anchor="end">CARRY</text>
+<polyline points="1065,1985 1091,1985" class="wire"/>
+<text x="1069" y="1982" class="pin" text-anchor="start">4</text>
+<text x="1059" y="1989" class="label" text-anchor="end">S1</text>
+<text x="1095" y="1989" class="net" text-anchor="start">DIFF</text>
+<polyline points="1065,2005 1091,2005" class="wire"/>
+<text x="1069" y="2002" class="pin" text-anchor="start">1</text>
+<text x="1059" y="2009" class="label" text-anchor="end">S2</text>
+<text x="1095" y="2009" class="net" text-anchor="start">CARRY_NEXT</text>
+<polyline points="1065,2025 1091,2025" class="wire"/>
+<text x="1069" y="2022" class="pin" text-anchor="start">13</text>
+<text x="1059" y="2029" class="label" text-anchor="end">S3</text>
+<text x="1095" y="2029" class="net" text-anchor="start">PC_PLUS1</text>
+<polyline points="1065,2045 1091,2045" class="wire"/>
+<text x="1069" y="2042" class="pin" text-anchor="start">10</text>
+<text x="1059" y="2049" class="label" text-anchor="end">S4</text>
+<text x="1095" y="2049" class="net" text-anchor="start">PC_CARRY_NEXT</text>
+<polyline points="1065,2065 1091,2065" class="wire"/>
+<text x="1069" y="2062" class="pin" text-anchor="start">9</text>
+<text x="1059" y="2069" class="label" text-anchor="end">C4</text>
+<text x="1095" y="2069" class="nc" text-anchor="start">n.c.</text>
+<text x="1370" y="1944" class="name" text-anchor="middle">U12  74HC139</text>
+<text x="1370" y="1960" class="small" text-anchor="middle">Picks the low or high byte</text>
+<rect x="1295" y="1968" width="150" height="174" rx="3" class="chip"/>
+<polyline points="1269,1985 1295,1985" class="wire"/>
+<text x="1291" y="1982" class="pin" text-anchor="end">1</text>
+<text x="1301" y="1989" class="label low" text-anchor="start">1G</text>
+<text x="1265" y="1989" class="clock" text-anchor="end">CLK</text>
+<polyline points="1269,2005 1295,2005" class="wire"/>
+<text x="1291" y="2002" class="pin" text-anchor="end">2</text>
+<text x="1301" y="2009" class="label" text-anchor="start">1A</text>
+<text x="1265" y="2009" class="bus" text-anchor="end">A0</text>
+<polyline points="1269,2025 1295,2025" class="wire"/>
+<text x="1291" y="2022" class="pin" text-anchor="end">3</text>
+<text x="1301" y="2029" class="label" text-anchor="start">1B</text>
+<text x="1265" y="2029" class="net low" text-anchor="end">FETCH</text>
+<polyline points="1269,2045 1295,2045" class="wire"/>
+<text x="1291" y="2042" class="pin" text-anchor="end">15</text>
+<text x="1301" y="2049" class="label low" text-anchor="start">2G</text>
+<text x="1265" y="2049" class="net low" text-anchor="end">WRITE</text>
+<polyline points="1269,2065 1295,2065" class="wire"/>
+<text x="1291" y="2062" class="pin" text-anchor="end">14</text>
+<text x="1301" y="2069" class="label" text-anchor="start">2A</text>
+<text x="1265" y="2069" class="bus" text-anchor="end">A0</text>
+<polyline points="1269,2085 1295,2085" class="wire"/>
+<text x="1291" y="2082" class="pin" text-anchor="end">13</text>
+<text x="1301" y="2089" class="label" text-anchor="start">2B</text>
+<text x="1265" y="2089" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="1445,1985 1471,1985" class="wire"/>
+<text x="1449" y="1982" class="pin" text-anchor="start">4</text>
+<text x="1439" y="1989" class="label" text-anchor="end">1Y0</text>
+<text x="1475" y="1989" class="clock" text-anchor="start">LOAD_LOW</text>
+<polyline points="1445,2005 1471,2005" class="wire"/>
+<text x="1449" y="2002" class="pin" text-anchor="start">5</text>
+<text x="1439" y="2009" class="label" text-anchor="end">1Y1</text>
+<text x="1475" y="2009" class="clock" text-anchor="start">LOAD_HIGH</text>
+<polyline points="1445,2025 1471,2025" class="wire"/>
+<text x="1449" y="2022" class="pin" text-anchor="start">6</text>
+<text x="1439" y="2029" class="label" text-anchor="end">1Y2</text>
+<text x="1475" y="2029" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,2045 1471,2045" class="wire"/>
+<text x="1449" y="2042" class="pin" text-anchor="start">7</text>
+<text x="1439" y="2049" class="label" text-anchor="end">1Y3</text>
+<text x="1475" y="2049" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,2065 1471,2065" class="wire"/>
+<text x="1449" y="2062" class="pin" text-anchor="start">12</text>
+<text x="1439" y="2069" class="label" text-anchor="end">2Y0</text>
+<text x="1475" y="2069" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,2085 1471,2085" class="wire"/>
+<text x="1449" y="2082" class="pin" text-anchor="start">11</text>
+<text x="1439" y="2089" class="label" text-anchor="end">2Y1</text>
+<text x="1475" y="2089" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,2105 1471,2105" class="wire"/>
+<text x="1449" y="2102" class="pin" text-anchor="start">10</text>
+<text x="1439" y="2109" class="label" text-anchor="end">2Y2</text>
+<text x="1475" y="2109" class="net low" text-anchor="start">WRITE_LOW</text>
+<polyline points="1445,2125 1471,2125" class="wire"/>
+<text x="1449" y="2122" class="pin" text-anchor="start">9</text>
+<text x="1439" y="2129" class="label" text-anchor="end">2Y3</text>
+<text x="1475" y="2129" class="net low" text-anchor="start">WRITE_HIGH</text>
+<text x="830" y="2294" class="name" text-anchor="start">Supply</text>
+<text x="830" y="2318" class="note" text-anchor="start">VCC is pin 14, 16 or 20, the last one of each chip.</text>
+<text x="830" y="2338" class="note" text-anchor="start">GND is pin 7, 8 or 10, the last one of its left side.</text>
+<text x="830" y="2358" class="note" text-anchor="start">Put a 100 nF capacitor between them at every chip.</text>
+<text x="830" y="2378" class="note" text-anchor="start"></text>
+<text x="830" y="2398" class="note" text-anchor="start">RST, active low, is the reset button. POWER, active low, is</text>
+<text x="830" y="2418" class="note" text-anchor="start">low for an instant at power-on.</text>
+<text x="830" y="2438" class="note" text-anchor="start">D0-D7 have 1K resistors to GND.</text>
+<text x="230" y="2278" class="name" text-anchor="middle">U13  74HC74</text>
+<text x="230" y="2294" class="small" text-anchor="middle">Carries</text>
+<rect x="155" y="2302" width="150" height="174" rx="3" class="chip"/>
+<polyline points="129,2319 155,2319" class="wire"/>
+<text x="151" y="2316" class="pin" text-anchor="end">3</text>
+<text x="161" y="2323" class="label" text-anchor="start">1CLK</text>
+<text x="125" y="2323" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="129,2339 155,2339" class="wire"/>
+<text x="151" y="2336" class="pin" text-anchor="end">4</text>
+<text x="161" y="2343" class="label low" text-anchor="start">1PRE</text>
+<text x="125" y="2343" class="net" text-anchor="end">SERIAL</text>
+<polyline points="129,2359 155,2359" class="wire"/>
+<text x="151" y="2356" class="pin" text-anchor="end">1</text>
+<text x="161" y="2363" class="label low" text-anchor="start">1CLR</text>
+<text x="125" y="2363" class="power" text-anchor="end">VCC</text>
+<polyline points="129,2379 155,2379" class="wire"/>
+<text x="151" y="2376" class="pin" text-anchor="end">2</text>
+<text x="161" y="2383" class="label" text-anchor="start">1D</text>
+<text x="125" y="2383" class="net" text-anchor="end">CARRY_NEXT</text>
+<polyline points="129,2399 155,2399" class="wire"/>
+<text x="151" y="2396" class="pin" text-anchor="end">11</text>
+<text x="161" y="2403" class="label" text-anchor="start">2CLK</text>
+<text x="125" y="2403" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="129,2419 155,2419" class="wire"/>
+<text x="151" y="2416" class="pin" text-anchor="end">10</text>
+<text x="161" y="2423" class="label low" text-anchor="start">2PRE</text>
+<text x="125" y="2423" class="net" text-anchor="end">SERIAL</text>
+<polyline points="129,2439 155,2439" class="wire"/>
+<text x="151" y="2436" class="pin" text-anchor="end">13</text>
+<text x="161" y="2443" class="label low" text-anchor="start">2CLR</text>
+<text x="125" y="2443" class="power" text-anchor="end">VCC</text>
+<polyline points="129,2459 155,2459" class="wire"/>
+<text x="151" y="2456" class="pin" text-anchor="end">12</text>
+<text x="161" y="2463" class="label" text-anchor="start">2D</text>
+<text x="125" y="2463" class="net" text-anchor="end">PC_CARRY_NEXT</text>
+<polyline points="305,2319 331,2319" class="wire"/>
+<text x="309" y="2316" class="pin" text-anchor="start">5</text>
+<text x="299" y="2323" class="label" text-anchor="end">1Q</text>
+<text x="335" y="2323" class="net" text-anchor="start">CARRY</text>
+<polyline points="305,2339 331,2339" class="wire"/>
+<text x="309" y="2336" class="pin" text-anchor="start">6</text>
+<text x="299" y="2343" class="label low" text-anchor="end">1Q</text>
+<text x="335" y="2343" class="nc" text-anchor="start">n.c.</text>
+<polyline points="305,2359 331,2359" class="wire"/>
+<text x="309" y="2356" class="pin" text-anchor="start">9</text>
+<text x="299" y="2363" class="label" text-anchor="end">2Q</text>
+<text x="335" y="2363" class="net" text-anchor="start">PC_CARRY</text>
+<polyline points="305,2379 331,2379" class="wire"/>
+<text x="309" y="2376" class="pin" text-anchor="start">8</text>
+<text x="299" y="2383" class="label low" text-anchor="end">2Q</text>
+<text x="335" y="2383" class="nc" text-anchor="start">n.c.</text>
+<text x="610" y="2278" class="name" text-anchor="middle">U14  74HC74</text>
+<text x="610" y="2294" class="small" text-anchor="middle">Jump, and even or odd frame</text>
+<rect x="535" y="2302" width="150" height="174" rx="3" class="chip"/>
+<polyline points="509,2319 535,2319" class="wire"/>
+<text x="531" y="2316" class="pin" text-anchor="end">3</text>
+<text x="541" y="2323" class="label" text-anchor="start">1CLK</text>
+<text x="505" y="2323" class="clock" text-anchor="end">JUMP_CLK</text>
+<polyline points="509,2339 535,2339" class="wire"/>
+<text x="531" y="2336" class="pin" text-anchor="end">4</text>
+<text x="541" y="2343" class="label low" text-anchor="start">1PRE</text>
+<text x="505" y="2343" class="net" text-anchor="end">STEP2</text>
+<polyline points="509,2359 535,2359" class="wire"/>
+<text x="531" y="2356" class="pin" text-anchor="end">1</text>
+<text x="541" y="2363" class="label low" text-anchor="start">1CLR</text>
+<text x="505" y="2363" class="power" text-anchor="end">VCC</text>
+<polyline points="509,2379 535,2379" class="wire"/>
+<text x="531" y="2376" class="pin" text-anchor="end">2</text>
+<text x="541" y="2383" class="label" text-anchor="start">1D</text>
+<text x="505" y="2383" class="net" text-anchor="end">JUMP_NEXT</text>
+<polyline points="509,2399 535,2399" class="wire"/>
+<text x="531" y="2396" class="pin" text-anchor="end">11</text>
+<text x="541" y="2403" class="label" text-anchor="start">2CLK</text>
+<text x="505" y="2403" class="net" text-anchor="end">BELOW</text>
+<polyline points="509,2419 535,2419" class="wire"/>
+<text x="531" y="2416" class="pin" text-anchor="end">10</text>
+<text x="541" y="2423" class="label low" text-anchor="start">2PRE</text>
+<text x="505" y="2423" class="power" text-anchor="end">VCC</text>
+<polyline points="509,2439 535,2439" class="wire"/>
+<text x="531" y="2436" class="pin" text-anchor="end">13</text>
+<text x="541" y="2443" class="label low" text-anchor="start">2CLR</text>
+<text x="505" y="2443" class="power" text-anchor="end">VCC</text>
+<polyline points="509,2459 535,2459" class="wire"/>
+<text x="531" y="2456" class="pin" text-anchor="end">12</text>
+<text x="541" y="2463" class="label" text-anchor="start">2D</text>
+<text x="505" y="2463" class="net low" text-anchor="end">FRAME</text>
+<polyline points="685,2319 711,2319" class="wire"/>
+<text x="689" y="2316" class="pin" text-anchor="start">5</text>
+<text x="679" y="2323" class="label" text-anchor="end">1Q</text>
+<text x="715" y="2323" class="net" text-anchor="start">JUMP</text>
+<polyline points="685,2339 711,2339" class="wire"/>
+<text x="689" y="2336" class="pin" text-anchor="start">6</text>
+<text x="679" y="2343" class="label low" text-anchor="end">1Q</text>
+<text x="715" y="2343" class="net low" text-anchor="start">JUMP</text>
+<polyline points="685,2359 711,2359" class="wire"/>
+<text x="689" y="2356" class="pin" text-anchor="start">9</text>
+<text x="679" y="2363" class="label" text-anchor="end">2Q</text>
+<text x="715" y="2363" class="net" text-anchor="start">FRAME</text>
+<polyline points="685,2379 711,2379" class="wire"/>
+<text x="689" y="2376" class="pin" text-anchor="start">8</text>
+<text x="679" y="2383" class="label low" text-anchor="end">2Q</text>
+<text x="715" y="2383" class="net low" text-anchor="start">FRAME</text>
+<text x="40" y="2546" class="head" text-anchor="start">Gates</text>
+<text x="40" y="2578" class="name" text-anchor="start">U15  74HC14</text>
+<text x="40" y="2594" class="small" text-anchor="start">Reset, clock and inverters</text>
+<polyline points="130,2640 159,2640" class="wire"/>
+<text x="144" y="2637" class="pin" text-anchor="end">1</text>
+<text x="126" y="2644" class="net low" text-anchor="end">RST</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2620)" class="chip"/>
+<circle cx="196" cy="2640" r="4" class="chip"/>
+<polyline points="200,2640 228,2640" class="wire"/>
+<text x="216" y="2637" class="pin" text-anchor="middle">2</text>
+<text x="232" y="2644" class="net" text-anchor="start">RESET</text>
+<text x="170" y="2644" class="unit" text-anchor="middle">15a</text>
+<polyline points="130,2702 159,2702" class="wire"/>
+<text x="144" y="2699" class="pin" text-anchor="end">3</text>
+<text x="126" y="2706" class="net" text-anchor="end">RESET</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2682)" class="chip"/>
+<circle cx="196" cy="2702" r="4" class="chip"/>
+<polyline points="200,2702 228,2702" class="wire"/>
+<text x="216" y="2699" class="pin" text-anchor="middle">4</text>
+<text x="232" y="2706" class="net low" text-anchor="start">RESET</text>
+<text x="170" y="2706" class="unit" text-anchor="middle">15b</text>
+<polyline points="130,2764 159,2764" class="wire"/>
+<text x="144" y="2761" class="pin" text-anchor="end">5</text>
+<text x="126" y="2768" class="clock" text-anchor="end">CLK</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2744)" class="chip"/>
+<circle cx="196" cy="2764" r="4" class="chip"/>
+<polyline points="200,2764 228,2764" class="wire"/>
+<text x="216" y="2761" class="pin" text-anchor="middle">6</text>
+<text x="232" y="2768" class="clock low" text-anchor="start">CLK</text>
+<text x="170" y="2768" class="unit" text-anchor="middle">15c</text>
+<polyline points="130,2826 159,2826" class="wire"/>
+<text x="144" y="2823" class="pin" text-anchor="end">9</text>
+<text x="126" y="2830" class="clock low" text-anchor="end">CLK</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2806)" class="chip"/>
+<circle cx="196" cy="2826" r="4" class="chip"/>
+<polyline points="200,2826 228,2826" class="wire"/>
+<text x="216" y="2823" class="pin" text-anchor="middle">8</text>
+<text x="232" y="2830" class="clock" text-anchor="start">CLK_LATE</text>
+<text x="170" y="2830" class="unit" text-anchor="middle">15d</text>
+<polyline points="130,2888 159,2888" class="wire"/>
+<text x="144" y="2885" class="pin" text-anchor="end">11</text>
+<text x="126" y="2892" class="net" text-anchor="end">STEP1</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2868)" class="chip"/>
+<circle cx="196" cy="2888" r="4" class="chip"/>
+<polyline points="200,2888 228,2888" class="wire"/>
+<text x="216" y="2885" class="pin" text-anchor="middle">10</text>
+<text x="232" y="2892" class="net low" text-anchor="start">STEP1</text>
+<text x="170" y="2892" class="unit" text-anchor="middle">15e</text>
+<polyline points="130,2950 159,2950" class="wire"/>
+<text x="144" y="2947" class="pin" text-anchor="end">13</text>
+<text x="126" y="2954" class="net" text-anchor="end">WRITE</text>
+<path d="M2,4 L36,20 L2,36 Z" transform="translate(156,2930)" class="chip"/>
+<circle cx="196" cy="2950" r="4" class="chip"/>
+<polyline points="200,2950 228,2950" class="wire"/>
+<text x="216" y="2947" class="pin" text-anchor="middle">12</text>
+<text x="232" y="2954" class="net low" text-anchor="start">WRITE</text>
+<text x="170" y="2954" class="unit" text-anchor="middle">15f</text>
+<text x="352" y="2578" class="name" text-anchor="start">U16  74HC00</text>
+<text x="352" y="2594" class="small" text-anchor="start">The last one is for the video</text>
+<polyline points="442,2630 471,2630" class="wire"/>
+<text x="456" y="2627" class="pin" text-anchor="end">1</text>
+<text x="438" y="2634" class="net" text-anchor="end">STEP1</text>
+<polyline points="442,2650 471,2650" class="wire"/>
+<text x="456" y="2647" class="pin" text-anchor="end">2</text>
+<text x="438" y="2654" class="net" text-anchor="end">STEP2</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,2620)" class="chip"/>
+<circle cx="512" cy="2640" r="4" class="chip"/>
+<polyline points="516,2640 540,2640" class="wire"/>
+<text x="528" y="2637" class="pin" text-anchor="middle">3</text>
+<text x="544" y="2644" class="net" text-anchor="start">NOT_WC</text>
+<text x="482" y="2644" class="unit" text-anchor="middle">16a</text>
+<polyline points="442,2692 471,2692" class="wire"/>
+<text x="456" y="2689" class="pin" text-anchor="end">4</text>
+<text x="438" y="2696" class="net low" text-anchor="end">SERIAL</text>
+<polyline points="442,2712 471,2712" class="wire"/>
+<text x="456" y="2709" class="pin" text-anchor="end">5</text>
+<text x="438" y="2716" class="net" text-anchor="end">NOT_WC</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,2682)" class="chip"/>
+<circle cx="512" cy="2702" r="4" class="chip"/>
+<polyline points="516,2702 540,2702" class="wire"/>
+<text x="528" y="2699" class="pin" text-anchor="middle">6</text>
+<text x="544" y="2706" class="net low" text-anchor="start">FETCH</text>
+<text x="482" y="2706" class="unit" text-anchor="middle">16b</text>
+<polyline points="442,2754 471,2754" class="wire"/>
+<text x="456" y="2751" class="pin" text-anchor="end">9</text>
+<text x="438" y="2758" class="net low" text-anchor="end">STEP1</text>
+<polyline points="442,2774 471,2774" class="wire"/>
+<text x="456" y="2771" class="pin" text-anchor="end">10</text>
+<text x="438" y="2778" class="net" text-anchor="end">OP_BIT</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,2744)" class="chip"/>
+<circle cx="512" cy="2764" r="4" class="chip"/>
+<polyline points="516,2764 540,2764" class="wire"/>
+<text x="528" y="2761" class="pin" text-anchor="middle">8</text>
+<text x="544" y="2768" class="net" text-anchor="start">SUB_BIT</text>
+<text x="482" y="2768" class="unit" text-anchor="middle">16c</text>
+<polyline points="442,2816 471,2816" class="wire"/>
+<text x="456" y="2813" class="pin" text-anchor="end">12</text>
+<text x="438" y="2820" class="net low" text-anchor="end">BELOW</text>
+<polyline points="442,2836 471,2836" class="wire"/>
+<text x="456" y="2833" class="pin" text-anchor="end">13</text>
+<text x="438" y="2840" class="net low" text-anchor="end">BELOW</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,2806)" class="chip"/>
+<circle cx="512" cy="2826" r="4" class="chip"/>
+<polyline points="516,2826 540,2826" class="wire"/>
+<text x="528" y="2823" class="pin" text-anchor="middle">11</text>
+<text x="544" y="2830" class="net" text-anchor="start">BELOW</text>
+<text x="482" y="2830" class="unit" text-anchor="middle">16d</text>
+<text x="664" y="2578" class="name" text-anchor="start">U17  74HC02</text>
+<text x="664" y="2594" class="small" text-anchor="start"></text>
+<polyline points="754,2630 783,2630" class="wire"/>
+<text x="768" y="2627" class="pin" text-anchor="end">2</text>
+<text x="750" y="2634" class="clock" text-anchor="end">CLK</text>
+<polyline points="754,2650 783,2650" class="wire"/>
+<text x="768" y="2647" class="pin" text-anchor="end">3</text>
+<text x="750" y="2654" class="net" text-anchor="end">SERIAL</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,2620)" class="chip"/>
+<circle cx="826" cy="2640" r="4" class="chip"/>
+<polyline points="830,2640 852,2640" class="wire"/>
+<text x="840" y="2637" class="pin" text-anchor="middle">1</text>
+<text x="856" y="2644" class="clock" text-anchor="start">RCLK</text>
+<text x="794" y="2644" class="unit" text-anchor="middle">17a</text>
+<polyline points="754,2692 783,2692" class="wire"/>
+<text x="768" y="2689" class="pin" text-anchor="end">5</text>
+<text x="750" y="2696" class="net" text-anchor="end">STEP_LAST</text>
+<polyline points="754,2712 783,2712" class="wire"/>
+<text x="768" y="2709" class="pin" text-anchor="end">6</text>
+<text x="750" y="2716" class="net" text-anchor="end">RESET</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,2682)" class="chip"/>
+<circle cx="826" cy="2702" r="4" class="chip"/>
+<polyline points="830,2702 852,2702" class="wire"/>
+<text x="840" y="2699" class="pin" text-anchor="middle">4</text>
+<text x="856" y="2706" class="net low" text-anchor="start">STEP_LOAD</text>
+<text x="794" y="2706" class="unit" text-anchor="middle">17b</text>
+<polyline points="754,2754 783,2754" class="wire"/>
+<text x="768" y="2751" class="pin" text-anchor="end">8</text>
+<text x="750" y="2758" class="net" text-anchor="end">NOT_WC</text>
+<polyline points="754,2774 783,2774" class="wire"/>
+<text x="768" y="2771" class="pin" text-anchor="end">9</text>
+<text x="750" y="2778" class="net low" text-anchor="end">JUMP</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,2744)" class="chip"/>
+<circle cx="826" cy="2764" r="4" class="chip"/>
+<polyline points="830,2764 852,2764" class="wire"/>
+<text x="840" y="2761" class="pin" text-anchor="middle">10</text>
+<text x="856" y="2768" class="net" text-anchor="start">JUMPING</text>
+<text x="794" y="2768" class="unit" text-anchor="middle">17c</text>
+<polyline points="754,2816 783,2816" class="wire"/>
+<text x="768" y="2813" class="pin" text-anchor="end">11</text>
+<text x="750" y="2820" class="net" text-anchor="end">SERIAL</text>
+<polyline points="754,2836 783,2836" class="wire"/>
+<text x="768" y="2833" class="pin" text-anchor="end">12</text>
+<text x="750" y="2840" class="net" text-anchor="end">NOT_WC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,2806)" class="chip"/>
+<circle cx="826" cy="2826" r="4" class="chip"/>
+<polyline points="830,2826 852,2826" class="wire"/>
+<text x="840" y="2823" class="pin" text-anchor="middle">13</text>
+<text x="856" y="2830" class="net" text-anchor="start">WRITE</text>
+<text x="794" y="2830" class="unit" text-anchor="middle">17d</text>
+<text x="976" y="2578" class="name" text-anchor="start">U18  74HC32</text>
+<text x="976" y="2594" class="small" text-anchor="start"></text>
+<polyline points="1066,2630 1095,2630" class="wire"/>
+<text x="1080" y="2627" class="pin" text-anchor="end">1</text>
+<text x="1062" y="2634" class="net low" text-anchor="end">SERIAL</text>
+<polyline points="1066,2650 1095,2650" class="wire"/>
+<text x="1080" y="2647" class="pin" text-anchor="end">2</text>
+<text x="1062" y="2654" class="net" text-anchor="end">LAST</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,2620)" class="chip"/>
+<polyline points="1134,2640 1164,2640" class="wire"/>
+<text x="1152" y="2637" class="pin" text-anchor="middle">3</text>
+<text x="1168" y="2644" class="net" text-anchor="start">STEP_EN</text>
+<text x="1106" y="2644" class="unit" text-anchor="middle">18a</text>
+<polyline points="1066,2692 1095,2692" class="wire"/>
+<text x="1080" y="2689" class="pin" text-anchor="end">4</text>
+<text x="1062" y="2696" class="clock" text-anchor="end">CLK</text>
+<polyline points="1066,2712 1095,2712" class="wire"/>
+<text x="1080" y="2709" class="pin" text-anchor="end">5</text>
+<text x="1062" y="2716" class="net low" text-anchor="end">SERIAL</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,2682)" class="chip"/>
+<polyline points="1134,2702 1164,2702" class="wire"/>
+<text x="1152" y="2699" class="pin" text-anchor="middle">6</text>
+<text x="1168" y="2706" class="clock" text-anchor="start">SRCLK</text>
+<text x="1106" y="2706" class="unit" text-anchor="middle">18b</text>
+<polyline points="1066,2754 1095,2754" class="wire"/>
+<text x="1080" y="2751" class="pin" text-anchor="end">9</text>
+<text x="1062" y="2758" class="clock" text-anchor="end">CLK</text>
+<polyline points="1066,2774 1095,2774" class="wire"/>
+<text x="1080" y="2771" class="pin" text-anchor="end">10</text>
+<text x="1062" y="2778" class="net low" text-anchor="end">WRITE</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,2744)" class="chip"/>
+<polyline points="1134,2764 1164,2764" class="wire"/>
+<text x="1152" y="2761" class="pin" text-anchor="middle">8</text>
+<text x="1168" y="2768" class="net low" text-anchor="start">RAM_WE</text>
+<text x="1106" y="2768" class="unit" text-anchor="middle">18c</text>
+<polyline points="1066,2816 1095,2816" class="wire"/>
+<text x="1080" y="2813" class="pin" text-anchor="end">12</text>
+<text x="1062" y="2820" class="clock" text-anchor="end">SRCLK</text>
+<polyline points="1066,2836 1095,2836" class="wire"/>
+<text x="1080" y="2833" class="pin" text-anchor="end">13</text>
+<text x="1062" y="2840" class="net" text-anchor="end">STEP1</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,2806)" class="chip"/>
+<polyline points="1134,2826 1164,2826" class="wire"/>
+<text x="1152" y="2823" class="pin" text-anchor="middle">11</text>
+<text x="1168" y="2830" class="clock" text-anchor="start">JUMP_CLK</text>
+<text x="1106" y="2830" class="unit" text-anchor="middle">18d</text>
+<text x="1288" y="2578" class="name" text-anchor="start">U19  74HC86</text>
+<text x="1288" y="2594" class="small" text-anchor="start">Three are used as inverters</text>
+<polyline points="1378,2630 1407,2630" class="wire"/>
+<text x="1392" y="2627" class="pin" text-anchor="end">1</text>
+<text x="1374" y="2634" class="net" text-anchor="end">SERIAL</text>
+<polyline points="1378,2650 1407,2650" class="wire"/>
+<text x="1392" y="2647" class="pin" text-anchor="end">2</text>
+<text x="1374" y="2654" class="power" text-anchor="end">VCC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1404,2620)" class="chip"/>
+<path d="M-10,0 Q2,20 -10,40" transform="translate(1404,2620)" class="wire"/>
+<polyline points="1446,2640 1476,2640" class="wire"/>
+<text x="1464" y="2637" class="pin" text-anchor="middle">3</text>
+<text x="1480" y="2644" class="net low" text-anchor="start">SERIAL</text>
+<text x="1418" y="2644" class="unit" text-anchor="middle">19a</text>
+<polyline points="1378,2692 1407,2692" class="wire"/>
+<text x="1392" y="2689" class="pin" text-anchor="end">4</text>
+<text x="1374" y="2696" class="net low" text-anchor="end">SERIAL</text>
+<polyline points="1378,2712 1407,2712" class="wire"/>
+<text x="1392" y="2709" class="pin" text-anchor="end">5</text>
+<text x="1374" y="2716" class="net" text-anchor="end">NOT_WC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1404,2682)" class="chip"/>
+<path d="M-10,0 Q2,20 -10,40" transform="translate(1404,2682)" class="wire"/>
+<polyline points="1446,2702 1476,2702" class="wire"/>
+<text x="1464" y="2699" class="pin" text-anchor="middle">6</text>
+<text x="1480" y="2706" class="net low" text-anchor="start">PC_OE</text>
+<text x="1418" y="2706" class="unit" text-anchor="middle">19b</text>
+<polyline points="1378,2754 1407,2754" class="wire"/>
+<text x="1392" y="2751" class="pin" text-anchor="end">9</text>
+<text x="1374" y="2758" class="net low" text-anchor="end">PC_OE</text>
+<polyline points="1378,2774 1407,2774" class="wire"/>
+<text x="1392" y="2771" class="pin" text-anchor="end">10</text>
+<text x="1374" y="2778" class="power" text-anchor="end">VCC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1404,2744)" class="chip"/>
+<path d="M-10,0 Q2,20 -10,40" transform="translate(1404,2744)" class="wire"/>
+<polyline points="1446,2764 1476,2764" class="wire"/>
+<text x="1464" y="2761" class="pin" text-anchor="middle">8</text>
+<text x="1480" y="2768" class="net low" text-anchor="start">TARGET_OE</text>
+<text x="1418" y="2768" class="unit" text-anchor="middle">19c</text>
+<polyline points="1378,2816 1407,2816" class="wire"/>
+<text x="1392" y="2813" class="pin" text-anchor="end">12</text>
+<text x="1374" y="2820" class="bus" text-anchor="end">A0</text>
+<polyline points="1378,2836 1407,2836" class="wire"/>
+<text x="1392" y="2833" class="pin" text-anchor="end">13</text>
+<text x="1374" y="2840" class="power" text-anchor="end">VCC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1404,2806)" class="chip"/>
+<path d="M-10,0 Q2,20 -10,40" transform="translate(1404,2806)" class="wire"/>
+<polyline points="1446,2826 1476,2826" class="wire"/>
+<text x="1464" y="2823" class="pin" text-anchor="middle">11</text>
+<text x="1480" y="2830" class="net low" text-anchor="start">A0</text>
+<text x="1418" y="2830" class="unit" text-anchor="middle">19d</text>
+<text x="40" y="3044" class="head" text-anchor="start">The video, the buttons and the memory select</text>
+<text x="230" y="3094" class="name" text-anchor="middle">U20  74HC74</text>
+<text x="230" y="3110" class="small" text-anchor="middle">Pixel clock, and blank</text>
+<rect x="155" y="3118" width="150" height="174" rx="3" class="chip"/>
+<polyline points="129,3135 155,3135" class="wire"/>
+<text x="151" y="3132" class="pin" text-anchor="end">3</text>
+<text x="161" y="3139" class="label" text-anchor="start">1CLK</text>
+<text x="125" y="3139" class="clock" text-anchor="end">MASTER</text>
+<polyline points="129,3155 155,3155" class="wire"/>
+<text x="151" y="3152" class="pin" text-anchor="end">4</text>
+<text x="161" y="3159" class="label low" text-anchor="start">1PRE</text>
+<text x="125" y="3159" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3175 155,3175" class="wire"/>
+<text x="151" y="3172" class="pin" text-anchor="end">1</text>
+<text x="161" y="3179" class="label low" text-anchor="start">1CLR</text>
+<text x="125" y="3179" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3195 155,3195" class="wire"/>
+<text x="151" y="3192" class="pin" text-anchor="end">2</text>
+<text x="161" y="3199" class="label" text-anchor="start">1D</text>
+<text x="125" y="3199" class="net low" text-anchor="end">HALF</text>
+<polyline points="129,3215 155,3215" class="wire"/>
+<text x="151" y="3212" class="pin" text-anchor="end">11</text>
+<text x="161" y="3219" class="label" text-anchor="start">2CLK</text>
+<text x="125" y="3219" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="129,3235 155,3235" class="wire"/>
+<text x="151" y="3232" class="pin" text-anchor="end">10</text>
+<text x="161" y="3239" class="label low" text-anchor="start">2PRE</text>
+<text x="125" y="3239" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3255 155,3255" class="wire"/>
+<text x="151" y="3252" class="pin" text-anchor="end">13</text>
+<text x="161" y="3259" class="label low" text-anchor="start">2CLR</text>
+<text x="125" y="3259" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3275 155,3275" class="wire"/>
+<text x="151" y="3272" class="pin" text-anchor="end">12</text>
+<text x="161" y="3279" class="label" text-anchor="start">2D</text>
+<text x="125" y="3279" class="net" text-anchor="end">VISIBLE_NEXT</text>
+<polyline points="305,3135 331,3135" class="wire"/>
+<text x="309" y="3132" class="pin" text-anchor="start">5</text>
+<text x="299" y="3139" class="label" text-anchor="end">1Q</text>
+<text x="335" y="3139" class="clock" text-anchor="start">CLK</text>
+<polyline points="305,3155 331,3155" class="wire"/>
+<text x="309" y="3152" class="pin" text-anchor="start">6</text>
+<text x="299" y="3159" class="label low" text-anchor="end">1Q</text>
+<text x="335" y="3159" class="nc" text-anchor="start">n.c.</text>
+<polyline points="305,3175 331,3175" class="wire"/>
+<text x="309" y="3172" class="pin" text-anchor="start">9</text>
+<text x="299" y="3179" class="label" text-anchor="end">2Q</text>
+<text x="335" y="3179" class="nc" text-anchor="start">n.c.</text>
+<polyline points="305,3195 331,3195" class="wire"/>
+<text x="309" y="3192" class="pin" text-anchor="start">8</text>
+<text x="299" y="3199" class="label low" text-anchor="end">2Q</text>
+<text x="335" y="3199" class="net" text-anchor="start">BLANK</text>
+<text x="610" y="3094" class="name" text-anchor="middle">U21  74HC175</text>
+<text x="610" y="3110" class="small" text-anchor="middle">Color ring; clock / 4</text>
+<rect x="535" y="3118" width="150" height="174" rx="3" class="chip"/>
+<polyline points="509,3135 535,3135" class="wire"/>
+<text x="531" y="3132" class="pin" text-anchor="end">9</text>
+<text x="541" y="3139" class="label" text-anchor="start">CLK</text>
+<text x="505" y="3139" class="clock" text-anchor="end">MASTER</text>
+<polyline points="509,3155 535,3155" class="wire"/>
+<text x="531" y="3152" class="pin" text-anchor="end">1</text>
+<text x="541" y="3159" class="label low" text-anchor="start">CLR</text>
+<text x="505" y="3159" class="net low" text-anchor="end">POWER</text>
+<polyline points="509,3175 535,3175" class="wire"/>
+<text x="531" y="3172" class="pin" text-anchor="end">4</text>
+<text x="541" y="3179" class="label" text-anchor="start">1D</text>
+<text x="505" y="3179" class="net low" text-anchor="end">R2</text>
+<polyline points="509,3195 535,3195" class="wire"/>
+<text x="531" y="3192" class="pin" text-anchor="end">5</text>
+<text x="541" y="3199" class="label" text-anchor="start">2D</text>
+<text x="505" y="3199" class="net" text-anchor="end">R0</text>
+<polyline points="509,3215 535,3215" class="wire"/>
+<text x="531" y="3212" class="pin" text-anchor="end">12</text>
+<text x="541" y="3219" class="label" text-anchor="start">3D</text>
+<text x="505" y="3219" class="net" text-anchor="end">R1</text>
+<polyline points="509,3235 535,3235" class="wire"/>
+<text x="531" y="3232" class="pin" text-anchor="end">13</text>
+<text x="541" y="3239" class="label" text-anchor="start">4D</text>
+<text x="505" y="3239" class="clock" text-anchor="end">CLK</text>
+<polyline points="685,3135 711,3135" class="wire"/>
+<text x="689" y="3132" class="pin" text-anchor="start">2</text>
+<text x="679" y="3139" class="label" text-anchor="end">1Q</text>
+<text x="715" y="3139" class="net" text-anchor="start">R0</text>
+<polyline points="685,3155 711,3155" class="wire"/>
+<text x="689" y="3152" class="pin" text-anchor="start">3</text>
+<text x="679" y="3159" class="label low" text-anchor="end">1Q</text>
+<text x="715" y="3159" class="net low" text-anchor="start">R0</text>
+<polyline points="685,3175 711,3175" class="wire"/>
+<text x="689" y="3172" class="pin" text-anchor="start">7</text>
+<text x="679" y="3179" class="label" text-anchor="end">2Q</text>
+<text x="715" y="3179" class="net" text-anchor="start">R1</text>
+<polyline points="685,3195 711,3195" class="wire"/>
+<text x="689" y="3192" class="pin" text-anchor="start">6</text>
+<text x="679" y="3199" class="label low" text-anchor="end">2Q</text>
+<text x="715" y="3199" class="net low" text-anchor="start">R1</text>
+<polyline points="685,3215 711,3215" class="wire"/>
+<text x="689" y="3212" class="pin" text-anchor="start">10</text>
+<text x="679" y="3219" class="label" text-anchor="end">3Q</text>
+<text x="715" y="3219" class="net" text-anchor="start">R2</text>
+<polyline points="685,3235 711,3235" class="wire"/>
+<text x="689" y="3232" class="pin" text-anchor="start">11</text>
+<text x="679" y="3239" class="label low" text-anchor="end">3Q</text>
+<text x="715" y="3239" class="net low" text-anchor="start">R2</text>
+<polyline points="685,3255 711,3255" class="wire"/>
+<text x="689" y="3252" class="pin" text-anchor="start">15</text>
+<text x="679" y="3259" class="label" text-anchor="end">4Q</text>
+<text x="715" y="3259" class="nc" text-anchor="start">n.c.</text>
+<polyline points="685,3275 711,3275" class="wire"/>
+<text x="689" y="3272" class="pin" text-anchor="start">14</text>
+<text x="679" y="3279" class="label low" text-anchor="end">4Q</text>
+<text x="715" y="3279" class="net low" text-anchor="start">HALF</text>
+<text x="990" y="3094" class="name" text-anchor="middle">U22  74HC4040</text>
+<text x="990" y="3110" class="small" text-anchor="middle">Pixel of the line</text>
+<rect x="915" y="3118" width="150" height="254" rx="3" class="chip"/>
+<polyline points="889,3135 915,3135" class="wire"/>
+<text x="911" y="3132" class="pin" text-anchor="end">10</text>
+<text x="921" y="3139" class="label low" text-anchor="start">CLK</text>
+<text x="885" y="3139" class="net low" text-anchor="end">HALF</text>
+<polyline points="889,3155 915,3155" class="wire"/>
+<text x="911" y="3152" class="pin" text-anchor="end">11</text>
+<text x="921" y="3159" class="label" text-anchor="start">CLR</text>
+<text x="885" y="3159" class="net" text-anchor="end">H_CLEAR</text>
+<polyline points="1065,3135 1091,3135" class="wire"/>
+<text x="1069" y="3132" class="pin" text-anchor="start">9</text>
+<text x="1059" y="3139" class="label" text-anchor="end">Q1</text>
+<text x="1095" y="3139" class="net" text-anchor="start">H0</text>
+<polyline points="1065,3155 1091,3155" class="wire"/>
+<text x="1069" y="3152" class="pin" text-anchor="start">7</text>
+<text x="1059" y="3159" class="label" text-anchor="end">Q2</text>
+<text x="1095" y="3159" class="net" text-anchor="start">H1</text>
+<polyline points="1065,3175 1091,3175" class="wire"/>
+<text x="1069" y="3172" class="pin" text-anchor="start">6</text>
+<text x="1059" y="3179" class="label" text-anchor="end">Q3</text>
+<text x="1095" y="3179" class="net" text-anchor="start">H2</text>
+<polyline points="1065,3195 1091,3195" class="wire"/>
+<text x="1069" y="3192" class="pin" text-anchor="start">5</text>
+<text x="1059" y="3199" class="label" text-anchor="end">Q4</text>
+<text x="1095" y="3199" class="net" text-anchor="start">H3</text>
+<polyline points="1065,3215 1091,3215" class="wire"/>
+<text x="1069" y="3212" class="pin" text-anchor="start">3</text>
+<text x="1059" y="3219" class="label" text-anchor="end">Q5</text>
+<text x="1095" y="3219" class="net" text-anchor="start">H4</text>
+<polyline points="1065,3235 1091,3235" class="wire"/>
+<text x="1069" y="3232" class="pin" text-anchor="start">2</text>
+<text x="1059" y="3239" class="label" text-anchor="end">Q6</text>
+<text x="1095" y="3239" class="net" text-anchor="start">H5</text>
+<polyline points="1065,3255 1091,3255" class="wire"/>
+<text x="1069" y="3252" class="pin" text-anchor="start">4</text>
+<text x="1059" y="3259" class="label" text-anchor="end">Q7</text>
+<text x="1095" y="3259" class="net" text-anchor="start">H6</text>
+<polyline points="1065,3275 1091,3275" class="wire"/>
+<text x="1069" y="3272" class="pin" text-anchor="start">13</text>
+<text x="1059" y="3279" class="label" text-anchor="end">Q8</text>
+<text x="1095" y="3279" class="net" text-anchor="start">H7</text>
+<polyline points="1065,3295 1091,3295" class="wire"/>
+<text x="1069" y="3292" class="pin" text-anchor="start">12</text>
+<text x="1059" y="3299" class="label" text-anchor="end">Q9</text>
+<text x="1095" y="3299" class="net" text-anchor="start">H8</text>
+<polyline points="1065,3315 1091,3315" class="wire"/>
+<text x="1069" y="3312" class="pin" text-anchor="start">14</text>
+<text x="1059" y="3319" class="label" text-anchor="end">Q10</text>
+<text x="1095" y="3319" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1065,3335 1091,3335" class="wire"/>
+<text x="1069" y="3332" class="pin" text-anchor="start">15</text>
+<text x="1059" y="3339" class="label" text-anchor="end">Q11</text>
+<text x="1095" y="3339" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1065,3355 1091,3355" class="wire"/>
+<text x="1069" y="3352" class="pin" text-anchor="start">1</text>
+<text x="1059" y="3359" class="label" text-anchor="end">Q12</text>
+<text x="1095" y="3359" class="nc" text-anchor="start">n.c.</text>
+<text x="1370" y="3094" class="name" text-anchor="middle">U23  74HC4040</text>
+<text x="1370" y="3110" class="small" text-anchor="middle">Line</text>
+<rect x="1295" y="3118" width="150" height="254" rx="3" class="chip"/>
+<polyline points="1269,3135 1295,3135" class="wire"/>
+<text x="1291" y="3132" class="pin" text-anchor="end">10</text>
+<text x="1301" y="3139" class="label low" text-anchor="start">CLK</text>
+<text x="1265" y="3139" class="net" text-anchor="end">H8</text>
+<polyline points="1269,3155 1295,3155" class="wire"/>
+<text x="1291" y="3152" class="pin" text-anchor="end">11</text>
+<text x="1301" y="3159" class="label" text-anchor="start">CLR</text>
+<text x="1265" y="3159" class="net" text-anchor="end">V_CLEAR</text>
+<polyline points="1445,3135 1471,3135" class="wire"/>
+<text x="1449" y="3132" class="pin" text-anchor="start">9</text>
+<text x="1439" y="3139" class="label" text-anchor="end">Q1</text>
+<text x="1475" y="3139" class="net" text-anchor="start">V0</text>
+<polyline points="1445,3155 1471,3155" class="wire"/>
+<text x="1449" y="3152" class="pin" text-anchor="start">7</text>
+<text x="1439" y="3159" class="label" text-anchor="end">Q2</text>
+<text x="1475" y="3159" class="net" text-anchor="start">V1</text>
+<polyline points="1445,3175 1471,3175" class="wire"/>
+<text x="1449" y="3172" class="pin" text-anchor="start">6</text>
+<text x="1439" y="3179" class="label" text-anchor="end">Q3</text>
+<text x="1475" y="3179" class="net" text-anchor="start">V2</text>
+<polyline points="1445,3195 1471,3195" class="wire"/>
+<text x="1449" y="3192" class="pin" text-anchor="start">5</text>
+<text x="1439" y="3199" class="label" text-anchor="end">Q4</text>
+<text x="1475" y="3199" class="net" text-anchor="start">V3</text>
+<polyline points="1445,3215 1471,3215" class="wire"/>
+<text x="1449" y="3212" class="pin" text-anchor="start">3</text>
+<text x="1439" y="3219" class="label" text-anchor="end">Q5</text>
+<text x="1475" y="3219" class="net" text-anchor="start">V4</text>
+<polyline points="1445,3235 1471,3235" class="wire"/>
+<text x="1449" y="3232" class="pin" text-anchor="start">2</text>
+<text x="1439" y="3239" class="label" text-anchor="end">Q6</text>
+<text x="1475" y="3239" class="net" text-anchor="start">V5</text>
+<polyline points="1445,3255 1471,3255" class="wire"/>
+<text x="1449" y="3252" class="pin" text-anchor="start">4</text>
+<text x="1439" y="3259" class="label" text-anchor="end">Q7</text>
+<text x="1475" y="3259" class="net" text-anchor="start">V6</text>
+<polyline points="1445,3275 1471,3275" class="wire"/>
+<text x="1449" y="3272" class="pin" text-anchor="start">13</text>
+<text x="1439" y="3279" class="label" text-anchor="end">Q8</text>
+<text x="1475" y="3279" class="net" text-anchor="start">V7</text>
+<polyline points="1445,3295 1471,3295" class="wire"/>
+<text x="1449" y="3292" class="pin" text-anchor="start">12</text>
+<text x="1439" y="3299" class="label" text-anchor="end">Q9</text>
+<text x="1475" y="3299" class="net" text-anchor="start">V8</text>
+<polyline points="1445,3315 1471,3315" class="wire"/>
+<text x="1449" y="3312" class="pin" text-anchor="start">14</text>
+<text x="1439" y="3319" class="label" text-anchor="end">Q10</text>
+<text x="1475" y="3319" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,3335 1471,3335" class="wire"/>
+<text x="1449" y="3332" class="pin" text-anchor="start">15</text>
+<text x="1439" y="3339" class="label" text-anchor="end">Q11</text>
+<text x="1475" y="3339" class="nc" text-anchor="start">n.c.</text>
+<polyline points="1445,3355 1471,3355" class="wire"/>
+<text x="1449" y="3352" class="pin" text-anchor="start">1</text>
+<text x="1439" y="3359" class="label" text-anchor="end">Q12</text>
+<text x="1475" y="3359" class="nc" text-anchor="start">n.c.</text>
+<text x="230" y="3428" class="name" text-anchor="middle">U25  74HC157</text>
+<text x="230" y="3444" class="small" text-anchor="middle">RAM address 0 to 3: beam or CPU</text>
+<rect x="155" y="3452" width="150" height="214" rx="3" class="chip"/>
+<polyline points="129,3469 155,3469" class="wire"/>
+<text x="151" y="3466" class="pin" text-anchor="end">2</text>
+<text x="161" y="3473" class="label" text-anchor="start">1A</text>
+<text x="125" y="3473" class="net" text-anchor="end">H1</text>
+<polyline points="129,3489 155,3489" class="wire"/>
+<text x="151" y="3486" class="pin" text-anchor="end">3</text>
+<text x="161" y="3493" class="label" text-anchor="start">1B</text>
+<text x="125" y="3493" class="bus" text-anchor="end">A0</text>
+<polyline points="129,3509 155,3509" class="wire"/>
+<text x="151" y="3506" class="pin" text-anchor="end">5</text>
+<text x="161" y="3513" class="label" text-anchor="start">2A</text>
+<text x="125" y="3513" class="net" text-anchor="end">H2</text>
+<polyline points="129,3529 155,3529" class="wire"/>
+<text x="151" y="3526" class="pin" text-anchor="end">6</text>
+<text x="161" y="3533" class="label" text-anchor="start">2B</text>
+<text x="125" y="3533" class="bus" text-anchor="end">A1</text>
+<polyline points="129,3549 155,3549" class="wire"/>
+<text x="151" y="3546" class="pin" text-anchor="end">11</text>
+<text x="161" y="3553" class="label" text-anchor="start">3A</text>
+<text x="125" y="3553" class="net" text-anchor="end">H3</text>
+<polyline points="129,3569 155,3569" class="wire"/>
+<text x="151" y="3566" class="pin" text-anchor="end">10</text>
+<text x="161" y="3573" class="label" text-anchor="start">3B</text>
+<text x="125" y="3573" class="bus" text-anchor="end">A2</text>
+<polyline points="129,3589 155,3589" class="wire"/>
+<text x="151" y="3586" class="pin" text-anchor="end">14</text>
+<text x="161" y="3593" class="label" text-anchor="start">4A</text>
+<text x="125" y="3593" class="net" text-anchor="end">H4</text>
+<polyline points="129,3609 155,3609" class="wire"/>
+<text x="151" y="3606" class="pin" text-anchor="end">13</text>
+<text x="161" y="3613" class="label" text-anchor="start">4B</text>
+<text x="125" y="3613" class="bus" text-anchor="end">A3</text>
+<polyline points="129,3629 155,3629" class="wire"/>
+<text x="151" y="3626" class="pin" text-anchor="end">1</text>
+<text x="161" y="3633" class="label" text-anchor="start">S</text>
+<text x="125" y="3633" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="129,3649 155,3649" class="wire"/>
+<text x="151" y="3646" class="pin" text-anchor="end">15</text>
+<text x="161" y="3653" class="label low" text-anchor="start">G</text>
+<text x="125" y="3653" class="power" text-anchor="end">GND</text>
+<polyline points="305,3469 331,3469" class="wire"/>
+<text x="309" y="3466" class="pin" text-anchor="start">4</text>
+<text x="299" y="3473" class="label" text-anchor="end">1Y</text>
+<text x="335" y="3473" class="bus" text-anchor="start">M0</text>
+<polyline points="305,3489 331,3489" class="wire"/>
+<text x="309" y="3486" class="pin" text-anchor="start">7</text>
+<text x="299" y="3493" class="label" text-anchor="end">2Y</text>
+<text x="335" y="3493" class="bus" text-anchor="start">M1</text>
+<polyline points="305,3509 331,3509" class="wire"/>
+<text x="309" y="3506" class="pin" text-anchor="start">9</text>
+<text x="299" y="3513" class="label" text-anchor="end">3Y</text>
+<text x="335" y="3513" class="bus" text-anchor="start">M2</text>
+<polyline points="305,3529 331,3529" class="wire"/>
+<text x="309" y="3526" class="pin" text-anchor="start">12</text>
+<text x="299" y="3533" class="label" text-anchor="end">4Y</text>
+<text x="335" y="3533" class="bus" text-anchor="start">M3</text>
+<text x="610" y="3428" class="name" text-anchor="middle">U26  74HC157</text>
+<text x="610" y="3444" class="small" text-anchor="middle">RAM address 4 to 7: beam or CPU</text>
+<rect x="535" y="3452" width="150" height="214" rx="3" class="chip"/>
+<polyline points="509,3469 535,3469" class="wire"/>
+<text x="531" y="3466" class="pin" text-anchor="end">2</text>
+<text x="541" y="3473" class="label" text-anchor="start">1A</text>
+<text x="505" y="3473" class="net" text-anchor="end">H5</text>
+<polyline points="509,3489 535,3489" class="wire"/>
+<text x="531" y="3486" class="pin" text-anchor="end">3</text>
+<text x="541" y="3493" class="label" text-anchor="start">1B</text>
+<text x="505" y="3493" class="bus" text-anchor="end">A4</text>
+<polyline points="509,3509 535,3509" class="wire"/>
+<text x="531" y="3506" class="pin" text-anchor="end">5</text>
+<text x="541" y="3513" class="label" text-anchor="start">2A</text>
+<text x="505" y="3513" class="net" text-anchor="end">H6</text>
+<polyline points="509,3529 535,3529" class="wire"/>
+<text x="531" y="3526" class="pin" text-anchor="end">6</text>
+<text x="541" y="3533" class="label" text-anchor="start">2B</text>
+<text x="505" y="3533" class="bus" text-anchor="end">A5</text>
+<polyline points="509,3549 535,3549" class="wire"/>
+<text x="531" y="3546" class="pin" text-anchor="end">11</text>
+<text x="541" y="3553" class="label" text-anchor="start">3A</text>
+<text x="505" y="3553" class="net" text-anchor="end">H7</text>
+<polyline points="509,3569 535,3569" class="wire"/>
+<text x="531" y="3566" class="pin" text-anchor="end">10</text>
+<text x="541" y="3573" class="label" text-anchor="start">3B</text>
+<text x="505" y="3573" class="bus" text-anchor="end">A6</text>
+<polyline points="509,3589 535,3589" class="wire"/>
+<text x="531" y="3586" class="pin" text-anchor="end">14</text>
+<text x="541" y="3593" class="label" text-anchor="start">4A</text>
+<text x="505" y="3593" class="net" text-anchor="end">V0</text>
+<polyline points="509,3609 535,3609" class="wire"/>
+<text x="531" y="3606" class="pin" text-anchor="end">13</text>
+<text x="541" y="3613" class="label" text-anchor="start">4B</text>
+<text x="505" y="3613" class="bus" text-anchor="end">A7</text>
+<polyline points="509,3629 535,3629" class="wire"/>
+<text x="531" y="3626" class="pin" text-anchor="end">1</text>
+<text x="541" y="3633" class="label" text-anchor="start">S</text>
+<text x="505" y="3633" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="509,3649 535,3649" class="wire"/>
+<text x="531" y="3646" class="pin" text-anchor="end">15</text>
+<text x="541" y="3653" class="label low" text-anchor="start">G</text>
+<text x="505" y="3653" class="power" text-anchor="end">GND</text>
+<polyline points="685,3469 711,3469" class="wire"/>
+<text x="689" y="3466" class="pin" text-anchor="start">4</text>
+<text x="679" y="3473" class="label" text-anchor="end">1Y</text>
+<text x="715" y="3473" class="bus" text-anchor="start">M4</text>
+<polyline points="685,3489 711,3489" class="wire"/>
+<text x="689" y="3486" class="pin" text-anchor="start">7</text>
+<text x="679" y="3493" class="label" text-anchor="end">2Y</text>
+<text x="715" y="3493" class="bus" text-anchor="start">M5</text>
+<polyline points="685,3509 711,3509" class="wire"/>
+<text x="689" y="3506" class="pin" text-anchor="start">9</text>
+<text x="679" y="3513" class="label" text-anchor="end">3Y</text>
+<text x="715" y="3513" class="bus" text-anchor="start">M6</text>
+<polyline points="685,3529 711,3529" class="wire"/>
+<text x="689" y="3526" class="pin" text-anchor="start">12</text>
+<text x="679" y="3533" class="label" text-anchor="end">4Y</text>
+<text x="715" y="3533" class="bus" text-anchor="start">M7</text>
+<text x="990" y="3428" class="name" text-anchor="middle">U27  74HC157</text>
+<text x="990" y="3444" class="small" text-anchor="middle">RAM address 8 to 11: beam or CPU</text>
+<rect x="915" y="3452" width="150" height="214" rx="3" class="chip"/>
+<polyline points="889,3469 915,3469" class="wire"/>
+<text x="911" y="3466" class="pin" text-anchor="end">2</text>
+<text x="921" y="3473" class="label" text-anchor="start">1A</text>
+<text x="885" y="3473" class="net" text-anchor="end">V1</text>
+<polyline points="889,3489 915,3489" class="wire"/>
+<text x="911" y="3486" class="pin" text-anchor="end">3</text>
+<text x="921" y="3493" class="label" text-anchor="start">1B</text>
+<text x="885" y="3493" class="bus" text-anchor="end">A8</text>
+<polyline points="889,3509 915,3509" class="wire"/>
+<text x="911" y="3506" class="pin" text-anchor="end">5</text>
+<text x="921" y="3513" class="label" text-anchor="start">2A</text>
+<text x="885" y="3513" class="net" text-anchor="end">V2</text>
+<polyline points="889,3529 915,3529" class="wire"/>
+<text x="911" y="3526" class="pin" text-anchor="end">6</text>
+<text x="921" y="3533" class="label" text-anchor="start">2B</text>
+<text x="885" y="3533" class="bus" text-anchor="end">A9</text>
+<polyline points="889,3549 915,3549" class="wire"/>
+<text x="911" y="3546" class="pin" text-anchor="end">11</text>
+<text x="921" y="3553" class="label" text-anchor="start">3A</text>
+<text x="885" y="3553" class="net" text-anchor="end">V3</text>
+<polyline points="889,3569 915,3569" class="wire"/>
+<text x="911" y="3566" class="pin" text-anchor="end">10</text>
+<text x="921" y="3573" class="label" text-anchor="start">3B</text>
+<text x="885" y="3573" class="bus" text-anchor="end">A10</text>
+<polyline points="889,3589 915,3589" class="wire"/>
+<text x="911" y="3586" class="pin" text-anchor="end">14</text>
+<text x="921" y="3593" class="label" text-anchor="start">4A</text>
+<text x="885" y="3593" class="net" text-anchor="end">V4</text>
+<polyline points="889,3609 915,3609" class="wire"/>
+<text x="911" y="3606" class="pin" text-anchor="end">13</text>
+<text x="921" y="3613" class="label" text-anchor="start">4B</text>
+<text x="885" y="3613" class="bus" text-anchor="end">A11</text>
+<polyline points="889,3629 915,3629" class="wire"/>
+<text x="911" y="3626" class="pin" text-anchor="end">1</text>
+<text x="921" y="3633" class="label" text-anchor="start">S</text>
+<text x="885" y="3633" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="889,3649 915,3649" class="wire"/>
+<text x="911" y="3646" class="pin" text-anchor="end">15</text>
+<text x="921" y="3653" class="label low" text-anchor="start">G</text>
+<text x="885" y="3653" class="power" text-anchor="end">GND</text>
+<polyline points="1065,3469 1091,3469" class="wire"/>
+<text x="1069" y="3466" class="pin" text-anchor="start">4</text>
+<text x="1059" y="3473" class="label" text-anchor="end">1Y</text>
+<text x="1095" y="3473" class="bus" text-anchor="start">M8</text>
+<polyline points="1065,3489 1091,3489" class="wire"/>
+<text x="1069" y="3486" class="pin" text-anchor="start">7</text>
+<text x="1059" y="3493" class="label" text-anchor="end">2Y</text>
+<text x="1095" y="3493" class="bus" text-anchor="start">M9</text>
+<polyline points="1065,3509 1091,3509" class="wire"/>
+<text x="1069" y="3506" class="pin" text-anchor="start">9</text>
+<text x="1059" y="3513" class="label" text-anchor="end">3Y</text>
+<text x="1095" y="3513" class="bus" text-anchor="start">M10</text>
+<polyline points="1065,3529 1091,3529" class="wire"/>
+<text x="1069" y="3526" class="pin" text-anchor="start">12</text>
+<text x="1059" y="3533" class="label" text-anchor="end">4Y</text>
+<text x="1095" y="3533" class="bus" text-anchor="start">M11</text>
+<text x="1370" y="3428" class="name" text-anchor="middle">U28  74HC157</text>
+<text x="1370" y="3444" class="small" text-anchor="middle">RAM address 12 to 15: beam or CPU</text>
+<rect x="1295" y="3452" width="150" height="214" rx="3" class="chip"/>
+<polyline points="1269,3469 1295,3469" class="wire"/>
+<text x="1291" y="3466" class="pin" text-anchor="end">2</text>
+<text x="1301" y="3473" class="label" text-anchor="start">1A</text>
+<text x="1265" y="3473" class="net" text-anchor="end">V5</text>
+<polyline points="1269,3489 1295,3489" class="wire"/>
+<text x="1291" y="3486" class="pin" text-anchor="end">3</text>
+<text x="1301" y="3493" class="label" text-anchor="start">1B</text>
+<text x="1265" y="3493" class="bus" text-anchor="end">A12</text>
+<polyline points="1269,3509 1295,3509" class="wire"/>
+<text x="1291" y="3506" class="pin" text-anchor="end">5</text>
+<text x="1301" y="3513" class="label" text-anchor="start">2A</text>
+<text x="1265" y="3513" class="net" text-anchor="end">V6</text>
+<polyline points="1269,3529 1295,3529" class="wire"/>
+<text x="1291" y="3526" class="pin" text-anchor="end">6</text>
+<text x="1301" y="3533" class="label" text-anchor="start">2B</text>
+<text x="1265" y="3533" class="bus" text-anchor="end">A13</text>
+<polyline points="1269,3549 1295,3549" class="wire"/>
+<text x="1291" y="3546" class="pin" text-anchor="end">11</text>
+<text x="1301" y="3553" class="label" text-anchor="start">3A</text>
+<text x="1265" y="3553" class="net" text-anchor="end">V7</text>
+<polyline points="1269,3569 1295,3569" class="wire"/>
+<text x="1291" y="3566" class="pin" text-anchor="end">10</text>
+<text x="1301" y="3573" class="label" text-anchor="start">3B</text>
+<text x="1265" y="3573" class="bus" text-anchor="end">A14</text>
+<polyline points="1269,3589 1295,3589" class="wire"/>
+<text x="1291" y="3586" class="pin" text-anchor="end">14</text>
+<text x="1301" y="3593" class="label" text-anchor="start">4A</text>
+<text x="1265" y="3593" class="power" text-anchor="end">VCC</text>
+<polyline points="1269,3609 1295,3609" class="wire"/>
+<text x="1291" y="3606" class="pin" text-anchor="end">13</text>
+<text x="1301" y="3613" class="label" text-anchor="start">4B</text>
+<text x="1265" y="3613" class="bus" text-anchor="end">A15</text>
+<polyline points="1269,3629 1295,3629" class="wire"/>
+<text x="1291" y="3626" class="pin" text-anchor="end">1</text>
+<text x="1301" y="3633" class="label" text-anchor="start">S</text>
+<text x="1265" y="3633" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="1269,3649 1295,3649" class="wire"/>
+<text x="1291" y="3646" class="pin" text-anchor="end">15</text>
+<text x="1301" y="3653" class="label low" text-anchor="start">G</text>
+<text x="1265" y="3653" class="power" text-anchor="end">GND</text>
+<polyline points="1445,3469 1471,3469" class="wire"/>
+<text x="1449" y="3466" class="pin" text-anchor="start">4</text>
+<text x="1439" y="3473" class="label" text-anchor="end">1Y</text>
+<text x="1475" y="3473" class="bus" text-anchor="start">M12</text>
+<polyline points="1445,3489 1471,3489" class="wire"/>
+<text x="1449" y="3486" class="pin" text-anchor="start">7</text>
+<text x="1439" y="3493" class="label" text-anchor="end">2Y</text>
+<text x="1475" y="3493" class="bus" text-anchor="start">M13</text>
+<polyline points="1445,3509 1471,3509" class="wire"/>
+<text x="1449" y="3506" class="pin" text-anchor="start">9</text>
+<text x="1439" y="3513" class="label" text-anchor="end">3Y</text>
+<text x="1475" y="3513" class="bus" text-anchor="start">M14</text>
+<polyline points="1445,3529 1471,3529" class="wire"/>
+<text x="1449" y="3526" class="pin" text-anchor="start">12</text>
+<text x="1439" y="3533" class="label" text-anchor="end">4Y</text>
+<text x="1475" y="3533" class="bus" text-anchor="start">M15</text>
+<text x="230" y="3722" class="name" text-anchor="middle">U24  74HC74</text>
+<text x="230" y="3738" class="small" text-anchor="middle">Ends of the line and the frame</text>
+<rect x="155" y="3746" width="150" height="174" rx="3" class="chip"/>
+<polyline points="129,3763 155,3763" class="wire"/>
+<text x="151" y="3760" class="pin" text-anchor="end">3</text>
+<text x="161" y="3767" class="label" text-anchor="start">1CLK</text>
+<text x="125" y="3767" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="129,3783 155,3783" class="wire"/>
+<text x="151" y="3780" class="pin" text-anchor="end">4</text>
+<text x="161" y="3787" class="label low" text-anchor="start">1PRE</text>
+<text x="125" y="3787" class="clock" text-anchor="end">CLK</text>
+<polyline points="129,3803 155,3803" class="wire"/>
+<text x="151" y="3800" class="pin" text-anchor="end">1</text>
+<text x="161" y="3807" class="label low" text-anchor="start">1CLR</text>
+<text x="125" y="3807" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3823 155,3823" class="wire"/>
+<text x="151" y="3820" class="pin" text-anchor="end">2</text>
+<text x="161" y="3827" class="label" text-anchor="start">1D</text>
+<text x="125" y="3827" class="net low" text-anchor="end">H_LAST</text>
+<polyline points="129,3843 155,3843" class="wire"/>
+<text x="151" y="3840" class="pin" text-anchor="end">11</text>
+<text x="161" y="3847" class="label" text-anchor="start">2CLK</text>
+<text x="125" y="3847" class="net" text-anchor="end">H8</text>
+<polyline points="129,3863 155,3863" class="wire"/>
+<text x="151" y="3860" class="pin" text-anchor="end">10</text>
+<text x="161" y="3867" class="label low" text-anchor="start">2PRE</text>
+<text x="125" y="3867" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3883 155,3883" class="wire"/>
+<text x="151" y="3880" class="pin" text-anchor="end">13</text>
+<text x="161" y="3887" class="label low" text-anchor="start">2CLR</text>
+<text x="125" y="3887" class="power" text-anchor="end">VCC</text>
+<polyline points="129,3903 155,3903" class="wire"/>
+<text x="151" y="3900" class="pin" text-anchor="end">12</text>
+<text x="161" y="3907" class="label" text-anchor="start">2D</text>
+<text x="125" y="3907" class="net low" text-anchor="end">V_LAST</text>
+<polyline points="305,3763 331,3763" class="wire"/>
+<text x="309" y="3760" class="pin" text-anchor="start">5</text>
+<text x="299" y="3767" class="label" text-anchor="end">1Q</text>
+<text x="335" y="3767" class="nc" text-anchor="start">n.c.</text>
+<polyline points="305,3783 331,3783" class="wire"/>
+<text x="309" y="3780" class="pin" text-anchor="start">6</text>
+<text x="299" y="3787" class="label low" text-anchor="end">1Q</text>
+<text x="335" y="3787" class="net" text-anchor="start">H_CLEAR</text>
+<polyline points="305,3803 331,3803" class="wire"/>
+<text x="309" y="3800" class="pin" text-anchor="start">9</text>
+<text x="299" y="3807" class="label" text-anchor="end">2Q</text>
+<text x="335" y="3807" class="nc" text-anchor="start">n.c.</text>
+<polyline points="305,3823 331,3823" class="wire"/>
+<text x="309" y="3820" class="pin" text-anchor="start">8</text>
+<text x="299" y="3827" class="label low" text-anchor="end">2Q</text>
+<text x="335" y="3827" class="net" text-anchor="start">V_CLEAR</text>
+<text x="610" y="3722" class="name" text-anchor="middle">U29  74HC574</text>
+<text x="610" y="3738" class="small" text-anchor="middle">Two pixels</text>
+<rect x="535" y="3746" width="150" height="214" rx="3" class="chip"/>
+<polyline points="509,3763 535,3763" class="wire"/>
+<text x="531" y="3760" class="pin" text-anchor="end">2</text>
+<text x="541" y="3767" class="label" text-anchor="start">D1</text>
+<text x="505" y="3767" class="bus" text-anchor="end">D0</text>
+<polyline points="509,3783 535,3783" class="wire"/>
+<text x="531" y="3780" class="pin" text-anchor="end">3</text>
+<text x="541" y="3787" class="label" text-anchor="start">D2</text>
+<text x="505" y="3787" class="bus" text-anchor="end">D1</text>
+<polyline points="509,3803 535,3803" class="wire"/>
+<text x="531" y="3800" class="pin" text-anchor="end">4</text>
+<text x="541" y="3807" class="label" text-anchor="start">D3</text>
+<text x="505" y="3807" class="bus" text-anchor="end">D2</text>
+<polyline points="509,3823 535,3823" class="wire"/>
+<text x="531" y="3820" class="pin" text-anchor="end">5</text>
+<text x="541" y="3827" class="label" text-anchor="start">D4</text>
+<text x="505" y="3827" class="bus" text-anchor="end">D3</text>
+<polyline points="509,3843 535,3843" class="wire"/>
+<text x="531" y="3840" class="pin" text-anchor="end">6</text>
+<text x="541" y="3847" class="label" text-anchor="start">D5</text>
+<text x="505" y="3847" class="bus" text-anchor="end">D4</text>
+<polyline points="509,3863 535,3863" class="wire"/>
+<text x="531" y="3860" class="pin" text-anchor="end">7</text>
+<text x="541" y="3867" class="label" text-anchor="start">D6</text>
+<text x="505" y="3867" class="bus" text-anchor="end">D5</text>
+<polyline points="509,3883 535,3883" class="wire"/>
+<text x="531" y="3880" class="pin" text-anchor="end">8</text>
+<text x="541" y="3887" class="label" text-anchor="start">D7</text>
+<text x="505" y="3887" class="bus" text-anchor="end">D6</text>
+<polyline points="509,3903 535,3903" class="wire"/>
+<text x="531" y="3900" class="pin" text-anchor="end">9</text>
+<text x="541" y="3907" class="label" text-anchor="start">D8</text>
+<text x="505" y="3907" class="bus" text-anchor="end">D7</text>
+<polyline points="509,3923 535,3923" class="wire"/>
+<text x="531" y="3920" class="pin" text-anchor="end">11</text>
+<text x="541" y="3927" class="label" text-anchor="start">CLK</text>
+<text x="505" y="3927" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="509,3943 535,3943" class="wire"/>
+<text x="531" y="3940" class="pin" text-anchor="end">1</text>
+<text x="541" y="3947" class="label low" text-anchor="start">OE</text>
+<text x="505" y="3947" class="power" text-anchor="end">GND</text>
+<polyline points="685,3763 711,3763" class="wire"/>
+<text x="689" y="3760" class="pin" text-anchor="start">19</text>
+<text x="679" y="3767" class="label" text-anchor="end">Q1</text>
+<text x="715" y="3767" class="net" text-anchor="start">L0</text>
+<polyline points="685,3783 711,3783" class="wire"/>
+<text x="689" y="3780" class="pin" text-anchor="start">18</text>
+<text x="679" y="3787" class="label" text-anchor="end">Q2</text>
+<text x="715" y="3787" class="net" text-anchor="start">L1</text>
+<polyline points="685,3803 711,3803" class="wire"/>
+<text x="689" y="3800" class="pin" text-anchor="start">17</text>
+<text x="679" y="3807" class="label" text-anchor="end">Q3</text>
+<text x="715" y="3807" class="net" text-anchor="start">L2</text>
+<polyline points="685,3823 711,3823" class="wire"/>
+<text x="689" y="3820" class="pin" text-anchor="start">16</text>
+<text x="679" y="3827" class="label" text-anchor="end">Q4</text>
+<text x="715" y="3827" class="net" text-anchor="start">L3</text>
+<polyline points="685,3843 711,3843" class="wire"/>
+<text x="689" y="3840" class="pin" text-anchor="start">15</text>
+<text x="679" y="3847" class="label" text-anchor="end">Q5</text>
+<text x="715" y="3847" class="net" text-anchor="start">L4</text>
+<polyline points="685,3863 711,3863" class="wire"/>
+<text x="689" y="3860" class="pin" text-anchor="start">14</text>
+<text x="679" y="3867" class="label" text-anchor="end">Q6</text>
+<text x="715" y="3867" class="net" text-anchor="start">L5</text>
+<polyline points="685,3883 711,3883" class="wire"/>
+<text x="689" y="3880" class="pin" text-anchor="start">13</text>
+<text x="679" y="3887" class="label" text-anchor="end">Q7</text>
+<text x="715" y="3887" class="net" text-anchor="start">L6</text>
+<polyline points="685,3903 711,3903" class="wire"/>
+<text x="689" y="3900" class="pin" text-anchor="start">12</text>
+<text x="679" y="3907" class="label" text-anchor="end">Q8</text>
+<text x="715" y="3907" class="net" text-anchor="start">L7</text>
+<text x="990" y="3722" class="name" text-anchor="middle">U30  74HC157</text>
+<text x="990" y="3738" class="small" text-anchor="middle">One pixel</text>
+<rect x="915" y="3746" width="150" height="214" rx="3" class="chip"/>
+<polyline points="889,3763 915,3763" class="wire"/>
+<text x="911" y="3760" class="pin" text-anchor="end">2</text>
+<text x="921" y="3767" class="label" text-anchor="start">1A</text>
+<text x="885" y="3767" class="net" text-anchor="end">L0</text>
+<polyline points="889,3783 915,3783" class="wire"/>
+<text x="911" y="3780" class="pin" text-anchor="end">3</text>
+<text x="921" y="3787" class="label" text-anchor="start">1B</text>
+<text x="885" y="3787" class="net" text-anchor="end">L4</text>
+<polyline points="889,3803 915,3803" class="wire"/>
+<text x="911" y="3800" class="pin" text-anchor="end">5</text>
+<text x="921" y="3807" class="label" text-anchor="start">2A</text>
+<text x="885" y="3807" class="net" text-anchor="end">L1</text>
+<polyline points="889,3823 915,3823" class="wire"/>
+<text x="911" y="3820" class="pin" text-anchor="end">6</text>
+<text x="921" y="3827" class="label" text-anchor="start">2B</text>
+<text x="885" y="3827" class="net" text-anchor="end">L5</text>
+<polyline points="889,3843 915,3843" class="wire"/>
+<text x="911" y="3840" class="pin" text-anchor="end">11</text>
+<text x="921" y="3847" class="label" text-anchor="start">3A</text>
+<text x="885" y="3847" class="net" text-anchor="end">L2</text>
+<polyline points="889,3863 915,3863" class="wire"/>
+<text x="911" y="3860" class="pin" text-anchor="end">10</text>
+<text x="921" y="3867" class="label" text-anchor="start">3B</text>
+<text x="885" y="3867" class="net" text-anchor="end">L6</text>
+<polyline points="889,3883 915,3883" class="wire"/>
+<text x="911" y="3880" class="pin" text-anchor="end">14</text>
+<text x="921" y="3887" class="label" text-anchor="start">4A</text>
+<text x="885" y="3887" class="net" text-anchor="end">L3</text>
+<polyline points="889,3903 915,3903" class="wire"/>
+<text x="911" y="3900" class="pin" text-anchor="end">13</text>
+<text x="921" y="3907" class="label" text-anchor="start">4B</text>
+<text x="885" y="3907" class="net" text-anchor="end">L7</text>
+<polyline points="889,3923 915,3923" class="wire"/>
+<text x="911" y="3920" class="pin" text-anchor="end">1</text>
+<text x="921" y="3927" class="label" text-anchor="start">S</text>
+<text x="885" y="3927" class="net" text-anchor="end">H0</text>
+<polyline points="889,3943 915,3943" class="wire"/>
+<text x="911" y="3940" class="pin" text-anchor="end">15</text>
+<text x="921" y="3947" class="label low" text-anchor="start">G</text>
+<text x="885" y="3947" class="net" text-anchor="end">BLANK</text>
+<polyline points="1065,3763 1091,3763" class="wire"/>
+<text x="1069" y="3760" class="pin" text-anchor="start">4</text>
+<text x="1059" y="3767" class="label" text-anchor="end">1Y</text>
+<text x="1095" y="3767" class="net" text-anchor="start">P0</text>
+<polyline points="1065,3783 1091,3783" class="wire"/>
+<text x="1069" y="3780" class="pin" text-anchor="start">7</text>
+<text x="1059" y="3787" class="label" text-anchor="end">2Y</text>
+<text x="1095" y="3787" class="net" text-anchor="start">P1</text>
+<polyline points="1065,3803 1091,3803" class="wire"/>
+<text x="1069" y="3800" class="pin" text-anchor="start">9</text>
+<text x="1059" y="3807" class="label" text-anchor="end">3Y</text>
+<text x="1095" y="3807" class="net" text-anchor="start">P2</text>
+<polyline points="1065,3823 1091,3823" class="wire"/>
+<text x="1069" y="3820" class="pin" text-anchor="start">12</text>
+<text x="1059" y="3827" class="label" text-anchor="end">4Y</text>
+<text x="1095" y="3827" class="net" text-anchor="start">P3</text>
+<text x="1370" y="3722" class="name" text-anchor="middle">U31  74HC151</text>
+<text x="1370" y="3738" class="small" text-anchor="middle">Color wave</text>
+<rect x="1295" y="3746" width="150" height="254" rx="3" class="chip"/>
+<polyline points="1269,3763 1295,3763" class="wire"/>
+<text x="1291" y="3760" class="pin" text-anchor="end">4</text>
+<text x="1301" y="3767" class="label" text-anchor="start">D0</text>
+<text x="1265" y="3767" class="power" text-anchor="end">GND</text>
+<polyline points="1269,3783 1295,3783" class="wire"/>
+<text x="1291" y="3780" class="pin" text-anchor="end">3</text>
+<text x="1301" y="3787" class="label" text-anchor="start">D1</text>
+<text x="1265" y="3787" class="net" text-anchor="end">R2</text>
+<polyline points="1269,3803 1295,3803" class="wire"/>
+<text x="1291" y="3800" class="pin" text-anchor="end">2</text>
+<text x="1301" y="3807" class="label" text-anchor="start">D2</text>
+<text x="1265" y="3807" class="net" text-anchor="end">R1</text>
+<polyline points="1269,3823 1295,3823" class="wire"/>
+<text x="1291" y="3820" class="pin" text-anchor="end">1</text>
+<text x="1301" y="3827" class="label" text-anchor="start">D3</text>
+<text x="1265" y="3827" class="net" text-anchor="end">R0</text>
+<polyline points="1269,3843 1295,3843" class="wire"/>
+<text x="1291" y="3840" class="pin" text-anchor="end">15</text>
+<text x="1301" y="3847" class="label" text-anchor="start">D4</text>
+<text x="1265" y="3847" class="net low" text-anchor="end">R2</text>
+<polyline points="1269,3863 1295,3863" class="wire"/>
+<text x="1291" y="3860" class="pin" text-anchor="end">14</text>
+<text x="1301" y="3867" class="label" text-anchor="start">D5</text>
+<text x="1265" y="3867" class="net low" text-anchor="end">R1</text>
+<polyline points="1269,3883 1295,3883" class="wire"/>
+<text x="1291" y="3880" class="pin" text-anchor="end">13</text>
+<text x="1301" y="3887" class="label" text-anchor="start">D6</text>
+<text x="1265" y="3887" class="net low" text-anchor="end">R0</text>
+<polyline points="1269,3903 1295,3903" class="wire"/>
+<text x="1291" y="3900" class="pin" text-anchor="end">12</text>
+<text x="1301" y="3907" class="label" text-anchor="start">D7</text>
+<text x="1265" y="3907" class="power" text-anchor="end">VCC</text>
+<polyline points="1269,3923 1295,3923" class="wire"/>
+<text x="1291" y="3920" class="pin" text-anchor="end">11</text>
+<text x="1301" y="3927" class="label" text-anchor="start">A</text>
+<text x="1265" y="3927" class="net" text-anchor="end">P0</text>
+<polyline points="1269,3943 1295,3943" class="wire"/>
+<text x="1291" y="3940" class="pin" text-anchor="end">10</text>
+<text x="1301" y="3947" class="label" text-anchor="start">B</text>
+<text x="1265" y="3947" class="net" text-anchor="end">P1</text>
+<polyline points="1269,3963 1295,3963" class="wire"/>
+<text x="1291" y="3960" class="pin" text-anchor="end">9</text>
+<text x="1301" y="3967" class="label" text-anchor="start">C</text>
+<text x="1265" y="3967" class="net" text-anchor="end">P2</text>
+<polyline points="1269,3983 1295,3983" class="wire"/>
+<text x="1291" y="3980" class="pin" text-anchor="end">7</text>
+<text x="1301" y="3987" class="label low" text-anchor="start">G</text>
+<text x="1265" y="3987" class="power" text-anchor="end">GND</text>
+<polyline points="1445,3763 1471,3763" class="wire"/>
+<text x="1449" y="3760" class="pin" text-anchor="start">5</text>
+<text x="1439" y="3767" class="label" text-anchor="end">Y</text>
+<text x="1475" y="3767" class="net" text-anchor="start">WAVE</text>
+<polyline points="1445,3783 1471,3783" class="wire"/>
+<text x="1449" y="3780" class="pin" text-anchor="start">6</text>
+<text x="1439" y="3787" class="label" text-anchor="end">W</text>
+<text x="1475" y="3787" class="nc" text-anchor="start">n.c.</text>
+<text x="230" y="4056" class="name" text-anchor="middle">U32  74HC153</text>
+<text x="230" y="4072" class="small" text-anchor="middle">Sync and burst</text>
+<rect x="155" y="4080" width="150" height="254" rx="3" class="chip"/>
+<polyline points="129,4097 155,4097" class="wire"/>
+<text x="151" y="4094" class="pin" text-anchor="end">6</text>
+<text x="161" y="4101" class="label" text-anchor="start">1C0</text>
+<text x="125" y="4101" class="power" text-anchor="end">GND</text>
+<polyline points="129,4117 155,4117" class="wire"/>
+<text x="151" y="4114" class="pin" text-anchor="end">5</text>
+<text x="161" y="4121" class="label" text-anchor="start">1C1</text>
+<text x="125" y="4121" class="net" text-anchor="end">H3</text>
+<polyline points="129,4137 155,4137" class="wire"/>
+<text x="151" y="4134" class="pin" text-anchor="end">4</text>
+<text x="161" y="4141" class="label" text-anchor="start">1C2</text>
+<text x="125" y="4141" class="power" text-anchor="end">VCC</text>
+<polyline points="129,4157 155,4157" class="wire"/>
+<text x="151" y="4154" class="pin" text-anchor="end">3</text>
+<text x="161" y="4161" class="label" text-anchor="start">1C3</text>
+<text x="125" y="4161" class="power" text-anchor="end">GND</text>
+<polyline points="129,4177 155,4177" class="wire"/>
+<text x="151" y="4174" class="pin" text-anchor="end">10</text>
+<text x="161" y="4181" class="label" text-anchor="start">2C0</text>
+<text x="125" y="4181" class="power" text-anchor="end">GND</text>
+<polyline points="129,4197 155,4197" class="wire"/>
+<text x="151" y="4194" class="pin" text-anchor="end">11</text>
+<text x="161" y="4201" class="label" text-anchor="start">2C1</text>
+<text x="125" y="4201" class="power" text-anchor="end">GND</text>
+<polyline points="129,4217 155,4217" class="wire"/>
+<text x="151" y="4214" class="pin" text-anchor="end">12</text>
+<text x="161" y="4221" class="label" text-anchor="start">2C2</text>
+<text x="125" y="4221" class="power" text-anchor="end">GND</text>
+<polyline points="129,4237 155,4237" class="wire"/>
+<text x="151" y="4234" class="pin" text-anchor="end">13</text>
+<text x="161" y="4241" class="label" text-anchor="start">2C3</text>
+<text x="125" y="4241" class="net" text-anchor="end">R0</text>
+<polyline points="129,4257 155,4257" class="wire"/>
+<text x="151" y="4254" class="pin" text-anchor="end">14</text>
+<text x="161" y="4261" class="label" text-anchor="start">A</text>
+<text x="125" y="4261" class="net" text-anchor="end">H4</text>
+<polyline points="129,4277 155,4277" class="wire"/>
+<text x="151" y="4274" class="pin" text-anchor="end">2</text>
+<text x="161" y="4281" class="label" text-anchor="start">B</text>
+<text x="125" y="4281" class="net" text-anchor="end">H5</text>
+<polyline points="129,4297 155,4297" class="wire"/>
+<text x="151" y="4294" class="pin" text-anchor="end">1</text>
+<text x="161" y="4301" class="label low" text-anchor="start">1G</text>
+<text x="125" y="4301" class="net low" text-anchor="end">H8</text>
+<polyline points="129,4317 155,4317" class="wire"/>
+<text x="151" y="4314" class="pin" text-anchor="end">15</text>
+<text x="161" y="4321" class="label low" text-anchor="start">2G</text>
+<text x="125" y="4321" class="net low" text-anchor="end">H8</text>
+<polyline points="305,4097 331,4097" class="wire"/>
+<text x="309" y="4094" class="pin" text-anchor="start">7</text>
+<text x="299" y="4101" class="label" text-anchor="end">1Y</text>
+<text x="335" y="4101" class="net" text-anchor="start">LINE_SYNC</text>
+<polyline points="305,4117 331,4117" class="wire"/>
+<text x="309" y="4114" class="pin" text-anchor="start">9</text>
+<text x="299" y="4121" class="label" text-anchor="end">2Y</text>
+<text x="335" y="4121" class="net" text-anchor="start">BURST</text>
+<text x="610" y="4056" class="name" text-anchor="middle">U33  74HC251</text>
+<text x="610" y="4072" class="small" text-anchor="middle">One button, or the frame</text>
+<rect x="535" y="4080" width="150" height="254" rx="3" class="chip"/>
+<polyline points="509,4097 535,4097" class="wire"/>
+<text x="531" y="4094" class="pin" text-anchor="end">4</text>
+<text x="541" y="4101" class="label" text-anchor="start">D0</text>
+<text x="505" y="4101" class="net low" text-anchor="end">A_KEY</text>
+<polyline points="509,4117 535,4117" class="wire"/>
+<text x="531" y="4114" class="pin" text-anchor="end">3</text>
+<text x="541" y="4121" class="label" text-anchor="start">D1</text>
+<text x="505" y="4121" class="net low" text-anchor="end">B_KEY</text>
+<polyline points="509,4137 535,4137" class="wire"/>
+<text x="531" y="4134" class="pin" text-anchor="end">2</text>
+<text x="541" y="4141" class="label" text-anchor="start">D2</text>
+<text x="505" y="4141" class="net" text-anchor="end">FRAME</text>
+<polyline points="509,4157 535,4157" class="wire"/>
+<text x="531" y="4154" class="pin" text-anchor="end">1</text>
+<text x="541" y="4161" class="label" text-anchor="start">D3</text>
+<text x="505" y="4161" class="net low" text-anchor="end">START_KEY</text>
+<polyline points="509,4177 535,4177" class="wire"/>
+<text x="531" y="4174" class="pin" text-anchor="end">15</text>
+<text x="541" y="4181" class="label" text-anchor="start">D4</text>
+<text x="505" y="4181" class="net low" text-anchor="end">UP_KEY</text>
+<polyline points="509,4197 535,4197" class="wire"/>
+<text x="531" y="4194" class="pin" text-anchor="end">14</text>
+<text x="541" y="4201" class="label" text-anchor="start">D5</text>
+<text x="505" y="4201" class="net low" text-anchor="end">DOWN_KEY</text>
+<polyline points="509,4217 535,4217" class="wire"/>
+<text x="531" y="4214" class="pin" text-anchor="end">13</text>
+<text x="541" y="4221" class="label" text-anchor="start">D6</text>
+<text x="505" y="4221" class="net low" text-anchor="end">LEFT_KEY</text>
+<polyline points="509,4237 535,4237" class="wire"/>
+<text x="531" y="4234" class="pin" text-anchor="end">12</text>
+<text x="541" y="4241" class="label" text-anchor="start">D7</text>
+<text x="505" y="4241" class="net low" text-anchor="end">RIGHT_KEY</text>
+<polyline points="509,4257 535,4257" class="wire"/>
+<text x="531" y="4254" class="pin" text-anchor="end">11</text>
+<text x="541" y="4261" class="label" text-anchor="start">A</text>
+<text x="505" y="4261" class="bus" text-anchor="end">A1</text>
+<polyline points="509,4277 535,4277" class="wire"/>
+<text x="531" y="4274" class="pin" text-anchor="end">10</text>
+<text x="541" y="4281" class="label" text-anchor="start">B</text>
+<text x="505" y="4281" class="bus" text-anchor="end">A2</text>
+<polyline points="509,4297 535,4297" class="wire"/>
+<text x="531" y="4294" class="pin" text-anchor="end">9</text>
+<text x="541" y="4301" class="label" text-anchor="start">C</text>
+<text x="505" y="4301" class="bus" text-anchor="end">A3</text>
+<polyline points="509,4317 535,4317" class="wire"/>
+<text x="531" y="4314" class="pin" text-anchor="end">7</text>
+<text x="541" y="4321" class="label low" text-anchor="start">OE</text>
+<text x="505" y="4321" class="net low" text-anchor="end">BUTTONS</text>
+<polyline points="685,4097 711,4097" class="wire"/>
+<text x="689" y="4094" class="pin" text-anchor="start">5</text>
+<text x="679" y="4101" class="label" text-anchor="end">Y</text>
+<text x="715" y="4101" class="nc" text-anchor="start">n.c.</text>
+<polyline points="685,4117 711,4117" class="wire"/>
+<text x="689" y="4114" class="pin" text-anchor="start">6</text>
+<text x="679" y="4121" class="label" text-anchor="end">W</text>
+<text x="715" y="4121" class="bus" text-anchor="start">D0</text>
+<text x="40" y="4404" class="head" text-anchor="start">Gates</text>
+<text x="40" y="4436" class="name" text-anchor="start">U34  74HC20</text>
+<text x="40" y="4452" class="small" text-anchor="start"></text>
+<polyline points="130,4481.5 159,4481.5" class="wire"/>
+<polyline points="158,4481.5 158,4507" class="wire"/>
+<text x="144" y="4478.5" class="pin" text-anchor="end">1</text>
+<text x="126" y="4485.5" class="net" text-anchor="end">V4</text>
+<polyline points="130,4498.5 159,4498.5" class="wire"/>
+<text x="144" y="4495.5" class="pin" text-anchor="end">2</text>
+<text x="126" y="4502.5" class="net" text-anchor="end">V5</text>
+<polyline points="130,4515.5 159,4515.5" class="wire"/>
+<text x="144" y="4512.5" class="pin" text-anchor="end">4</text>
+<text x="126" y="4519.5" class="net" text-anchor="end">V6</text>
+<polyline points="130,4532.5 159,4532.5" class="wire"/>
+<polyline points="158,4532.5 158,4507" class="wire"/>
+<text x="144" y="4529.5" class="pin" text-anchor="end">5</text>
+<text x="126" y="4536.5" class="net" text-anchor="end">V7</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(156,4487)" class="chip"/>
+<circle cx="200" cy="4507" r="4" class="chip"/>
+<polyline points="204,4507 228,4507" class="wire"/>
+<text x="216" y="4504" class="pin" text-anchor="middle">6</text>
+<text x="232" y="4511" class="net low" text-anchor="start">BELOW</text>
+<text x="170" y="4511" class="unit" text-anchor="middle">34a</text>
+<polyline points="130,4571.5 159,4571.5" class="wire"/>
+<polyline points="158,4571.5 158,4597" class="wire"/>
+<text x="144" y="4568.5" class="pin" text-anchor="end">9</text>
+<text x="126" y="4575.5" class="net" text-anchor="end">H2</text>
+<polyline points="130,4588.5 159,4588.5" class="wire"/>
+<text x="144" y="4585.5" class="pin" text-anchor="end">10</text>
+<text x="126" y="4592.5" class="net" text-anchor="end">H4</text>
+<polyline points="130,4605.5 159,4605.5" class="wire"/>
+<text x="144" y="4602.5" class="pin" text-anchor="end">12</text>
+<text x="126" y="4609.5" class="net" text-anchor="end">H6</text>
+<polyline points="130,4622.5 159,4622.5" class="wire"/>
+<polyline points="158,4622.5 158,4597" class="wire"/>
+<text x="144" y="4619.5" class="pin" text-anchor="end">13</text>
+<text x="126" y="4626.5" class="net" text-anchor="end">H8</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(156,4577)" class="chip"/>
+<circle cx="200" cy="4597" r="4" class="chip"/>
+<polyline points="204,4597 228,4597" class="wire"/>
+<text x="216" y="4594" class="pin" text-anchor="middle">8</text>
+<text x="232" y="4601" class="net low" text-anchor="start">H_LAST</text>
+<text x="170" y="4601" class="unit" text-anchor="middle">34b</text>
+<text x="352" y="4436" class="name" text-anchor="start">U35  74HC10</text>
+<text x="352" y="4452" class="small" text-anchor="start"></text>
+<polyline points="442,4482.5 471,4482.5" class="wire"/>
+<text x="456" y="4479.5" class="pin" text-anchor="end">1</text>
+<text x="438" y="4486.5" class="clock" text-anchor="end">CLK</text>
+<polyline points="442,4498.5 471,4498.5" class="wire"/>
+<text x="456" y="4495.5" class="pin" text-anchor="end">2</text>
+<text x="438" y="4502.5" class="net low" text-anchor="end">HALF</text>
+<polyline points="442,4514.5 471,4514.5" class="wire"/>
+<text x="456" y="4511.5" class="pin" text-anchor="end">13</text>
+<text x="438" y="4518.5" class="net" text-anchor="end">H0</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,4478.5)" class="chip"/>
+<circle cx="512" cy="4498.5" r="4" class="chip"/>
+<polyline points="516,4498.5 540,4498.5" class="wire"/>
+<text x="528" y="4495.5" class="pin" text-anchor="middle">12</text>
+<text x="544" y="4502.5" class="clock low" text-anchor="start">SLOT</text>
+<text x="482" y="4502.5" class="unit" text-anchor="middle">35a</text>
+<polyline points="442,4555.5 471,4555.5" class="wire"/>
+<text x="456" y="4552.5" class="pin" text-anchor="end">3</text>
+<text x="438" y="4559.5" class="net" text-anchor="end">V0</text>
+<polyline points="442,4571.5 471,4571.5" class="wire"/>
+<text x="456" y="4568.5" class="pin" text-anchor="end">4</text>
+<text x="438" y="4575.5" class="net" text-anchor="end">V2</text>
+<polyline points="442,4587.5 471,4587.5" class="wire"/>
+<text x="456" y="4584.5" class="pin" text-anchor="end">5</text>
+<text x="438" y="4591.5" class="net" text-anchor="end">V8</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,4551.5)" class="chip"/>
+<circle cx="512" cy="4571.5" r="4" class="chip"/>
+<polyline points="516,4571.5 540,4571.5" class="wire"/>
+<text x="528" y="4568.5" class="pin" text-anchor="middle">6</text>
+<text x="544" y="4575.5" class="net low" text-anchor="start">V_LAST</text>
+<text x="482" y="4575.5" class="unit" text-anchor="middle">35b</text>
+<polyline points="442,4628.5 471,4628.5" class="wire"/>
+<text x="456" y="4625.5" class="pin" text-anchor="end">9</text>
+<text x="438" y="4632.5" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="442,4644.5 471,4644.5" class="wire"/>
+<text x="456" y="4641.5" class="pin" text-anchor="end">10</text>
+<text x="438" y="4648.5" class="net low" text-anchor="end">WRITE</text>
+<polyline points="442,4660.5 471,4660.5" class="wire"/>
+<text x="456" y="4657.5" class="pin" text-anchor="end">11</text>
+<text x="438" y="4664.5" class="power" text-anchor="end">VCC</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,4624.5)" class="chip"/>
+<circle cx="512" cy="4644.5" r="4" class="chip"/>
+<polyline points="516,4644.5 540,4644.5" class="wire"/>
+<text x="528" y="4641.5" class="pin" text-anchor="middle">8</text>
+<text x="544" y="4648.5" class="net low" text-anchor="start">ROM_OE</text>
+<text x="482" y="4648.5" class="unit" text-anchor="middle">35c</text>
+<text x="664" y="4436" class="name" text-anchor="start">U36  74HC27</text>
+<text x="664" y="4452" class="small" text-anchor="start"></text>
+<polyline points="754,4482.5 783,4482.5" class="wire"/>
+<text x="768" y="4479.5" class="pin" text-anchor="end">1</text>
+<text x="750" y="4486.5" class="net low" text-anchor="end">BELOW</text>
+<polyline points="754,4498.5 783,4498.5" class="wire"/>
+<text x="768" y="4495.5" class="pin" text-anchor="end">2</text>
+<text x="750" y="4502.5" class="net" text-anchor="end">V2</text>
+<polyline points="754,4514.5 783,4514.5" class="wire"/>
+<text x="768" y="4511.5" class="pin" text-anchor="end">13</text>
+<text x="750" y="4518.5" class="net" text-anchor="end">V3</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,4478.5)" class="chip"/>
+<circle cx="826" cy="4498.5" r="4" class="chip"/>
+<polyline points="830,4498.5 852,4498.5" class="wire"/>
+<text x="840" y="4495.5" class="pin" text-anchor="middle">12</text>
+<text x="856" y="4502.5" class="net" text-anchor="start">FRAME_SYNC</text>
+<text x="794" y="4502.5" class="unit" text-anchor="middle">36a</text>
+<polyline points="754,4555.5 783,4555.5" class="wire"/>
+<text x="768" y="4552.5" class="pin" text-anchor="end">3</text>
+<text x="750" y="4559.5" class="net" text-anchor="end">H8</text>
+<polyline points="754,4571.5 783,4571.5" class="wire"/>
+<text x="768" y="4568.5" class="pin" text-anchor="end">4</text>
+<text x="750" y="4575.5" class="net" text-anchor="end">V8</text>
+<polyline points="754,4587.5 783,4587.5" class="wire"/>
+<text x="768" y="4584.5" class="pin" text-anchor="end">5</text>
+<text x="750" y="4591.5" class="net" text-anchor="end">BELOW</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,4551.5)" class="chip"/>
+<circle cx="826" cy="4571.5" r="4" class="chip"/>
+<polyline points="830,4571.5 852,4571.5" class="wire"/>
+<text x="840" y="4568.5" class="pin" text-anchor="middle">6</text>
+<text x="856" y="4575.5" class="net" text-anchor="start">VISIBLE_NEXT</text>
+<text x="794" y="4575.5" class="unit" text-anchor="middle">36b</text>
+<polyline points="754,4628.5 783,4628.5" class="wire"/>
+<text x="768" y="4625.5" class="pin" text-anchor="end">9</text>
+<text x="750" y="4632.5" class="bus" text-anchor="end">A16</text>
+<polyline points="754,4644.5 783,4644.5" class="wire"/>
+<text x="768" y="4641.5" class="pin" text-anchor="end">10</text>
+<text x="750" y="4648.5" class="clock" text-anchor="end">SLOT</text>
+<polyline points="754,4660.5 783,4660.5" class="wire"/>
+<text x="768" y="4657.5" class="pin" text-anchor="end">11</text>
+<text x="750" y="4664.5" class="power" text-anchor="end">GND</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(780,4624.5)" class="chip"/>
+<circle cx="826" cy="4644.5" r="4" class="chip"/>
+<polyline points="830,4644.5 852,4644.5" class="wire"/>
+<text x="840" y="4641.5" class="pin" text-anchor="middle">8</text>
+<text x="856" y="4648.5" class="net low" text-anchor="start">RAM_CE</text>
+<text x="794" y="4648.5" class="unit" text-anchor="middle">36c</text>
+<text x="976" y="4436" class="name" text-anchor="start">U37  74HC02</text>
+<text x="976" y="4452" class="small" text-anchor="start"></text>
+<polyline points="1066,4488 1095,4488" class="wire"/>
+<text x="1080" y="4485" class="pin" text-anchor="end">2</text>
+<text x="1062" y="4492" class="net" text-anchor="end">LINE_SYNC</text>
+<polyline points="1066,4508 1095,4508" class="wire"/>
+<text x="1080" y="4505" class="pin" text-anchor="end">3</text>
+<text x="1062" y="4512" class="net" text-anchor="end">FRAME_SYNC</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,4478)" class="chip"/>
+<circle cx="1138" cy="4498" r="4" class="chip"/>
+<polyline points="1142,4498 1164,4498" class="wire"/>
+<text x="1152" y="4495" class="pin" text-anchor="middle">1</text>
+<text x="1168" y="4502" class="net low" text-anchor="start">CSYNC</text>
+<text x="1106" y="4502" class="unit" text-anchor="middle">37a</text>
+<polyline points="1066,4550 1095,4550" class="wire"/>
+<text x="1080" y="4547" class="pin" text-anchor="end">5</text>
+<text x="1062" y="4554" class="net" text-anchor="end">H8</text>
+<polyline points="1066,4570 1095,4570" class="wire"/>
+<text x="1080" y="4567" class="pin" text-anchor="end">6</text>
+<text x="1062" y="4574" class="power" text-anchor="end">GND</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,4540)" class="chip"/>
+<circle cx="1138" cy="4560" r="4" class="chip"/>
+<polyline points="1142,4560 1164,4560" class="wire"/>
+<text x="1152" y="4557" class="pin" text-anchor="middle">4</text>
+<text x="1168" y="4564" class="net low" text-anchor="start">H8</text>
+<text x="1106" y="4564" class="unit" text-anchor="middle">37b</text>
+<polyline points="1066,4612 1095,4612" class="wire"/>
+<text x="1080" y="4609" class="pin" text-anchor="end">8</text>
+<text x="1062" y="4616" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="1066,4632 1095,4632" class="wire"/>
+<text x="1080" y="4629" class="pin" text-anchor="end">9</text>
+<text x="1062" y="4636" class="power" text-anchor="end">GND</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,4602)" class="chip"/>
+<circle cx="1138" cy="4622" r="4" class="chip"/>
+<polyline points="1142,4622 1164,4622" class="wire"/>
+<text x="1152" y="4619" class="pin" text-anchor="middle">10</text>
+<text x="1168" y="4626" class="clock" text-anchor="start">SLOT</text>
+<text x="1106" y="4626" class="unit" text-anchor="middle">37c</text>
+<polyline points="1066,4674 1095,4674" class="wire"/>
+<text x="1080" y="4671" class="pin" text-anchor="end">11</text>
+<text x="1062" y="4678" class="net low" text-anchor="end">WRITE</text>
+<polyline points="1066,4694 1095,4694" class="wire"/>
+<text x="1080" y="4691" class="pin" text-anchor="end">12</text>
+<text x="1062" y="4698" class="clock" text-anchor="end">SLOT</text>
+<path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,4664)" class="chip"/>
+<circle cx="1138" cy="4684" r="4" class="chip"/>
+<polyline points="1142,4684 1164,4684" class="wire"/>
+<text x="1152" y="4681" class="pin" text-anchor="middle">13</text>
+<text x="1168" y="4688" class="net low" text-anchor="start">RAM_OE</text>
+<text x="1106" y="4688" class="unit" text-anchor="middle">37d</text>
+<text x="1288" y="4436" class="name" text-anchor="start">U38  74HC30</text>
+<text x="1288" y="4452" class="small" text-anchor="start"></text>
+<polyline points="1378,4481.5 1407,4481.5" class="wire"/>
+<polyline points="1406,4481.5 1406,4541" class="wire"/>
+<text x="1392" y="4478.5" class="pin" text-anchor="end">1</text>
+<text x="1374" y="4485.5" class="bus" text-anchor="end">A11</text>
+<polyline points="1378,4498.5 1407,4498.5" class="wire"/>
+<polyline points="1406,4498.5 1406,4541" class="wire"/>
+<text x="1392" y="4495.5" class="pin" text-anchor="end">2</text>
+<text x="1374" y="4502.5" class="bus" text-anchor="end">A12</text>
+<polyline points="1378,4515.5 1407,4515.5" class="wire"/>
+<polyline points="1406,4515.5 1406,4541" class="wire"/>
+<text x="1392" y="4512.5" class="pin" text-anchor="end">3</text>
+<text x="1374" y="4519.5" class="bus" text-anchor="end">A13</text>
+<polyline points="1378,4532.5 1407,4532.5" class="wire"/>
+<text x="1392" y="4529.5" class="pin" text-anchor="end">4</text>
+<text x="1374" y="4536.5" class="bus" text-anchor="end">A14</text>
+<polyline points="1378,4549.5 1407,4549.5" class="wire"/>
+<text x="1392" y="4546.5" class="pin" text-anchor="end">5</text>
+<text x="1374" y="4553.5" class="bus" text-anchor="end">A15</text>
+<polyline points="1378,4566.5 1407,4566.5" class="wire"/>
+<polyline points="1406,4566.5 1406,4541" class="wire"/>
+<text x="1392" y="4563.5" class="pin" text-anchor="end">6</text>
+<text x="1374" y="4570.5" class="bus" text-anchor="end">A16</text>
+<polyline points="1378,4583.5 1407,4583.5" class="wire"/>
+<polyline points="1406,4583.5 1406,4541" class="wire"/>
+<text x="1392" y="4580.5" class="pin" text-anchor="end">11</text>
+<text x="1374" y="4587.5" class="clock low" text-anchor="end">SLOT</text>
+<polyline points="1378,4600.5 1407,4600.5" class="wire"/>
+<polyline points="1406,4600.5 1406,4541" class="wire"/>
+<text x="1392" y="4597.5" class="pin" text-anchor="end">12</text>
+<text x="1374" y="4604.5" class="net low" text-anchor="end">WRITE</text>
+<path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(1404,4521)" class="chip"/>
+<circle cx="1448" cy="4541" r="4" class="chip"/>
+<polyline points="1452,4541 1476,4541" class="wire"/>
+<text x="1464" y="4538" class="pin" text-anchor="middle">8</text>
+<text x="1480" y="4545" class="net low" text-anchor="start">BUTTONS</text>
+<text x="1418" y="4545" class="unit" text-anchor="middle">38a</text>
+<text x="40" y="4782" class="head" text-anchor="start">Memories</text>
+<rect x="40" y="4802" width="350" height="170" rx="3" class="chip"/>
+<text x="54" y="4826" class="name" text-anchor="start">U39  ROM, 64K x 8, 45 ns</text>
+<text x="54" y="4850" class="label" text-anchor="start">Address</text>
+<text x="210" y="4850" class="bus" text-anchor="start">A0 - A15</text>
+<text x="54" y="4870" class="label" text-anchor="start">Data</text>
+<text x="210" y="4870" class="bus" text-anchor="start">D0 - D7</text>
+<text x="54" y="4890" class="label low" text-anchor="start">CE</text>
+<text x="210" y="4890" class="bus" text-anchor="start">A16</text>
+<text x="54" y="4910" class="label" text-anchor="start">CE</text>
+<text x="210" y="4910" class="power" text-anchor="start">VCC</text>
+<text x="54" y="4930" class="label low" text-anchor="start">OE</text>
+<text x="210" y="4930" class="net low" text-anchor="start">ROM_OE</text>
+<text x="54" y="4950" class="label low" text-anchor="start">WE</text>
+<text x="210" y="4950" class="power" text-anchor="start">VCC</text>
+<rect x="430" y="4802" width="350" height="170" rx="3" class="chip"/>
+<text x="444" y="4826" class="name" text-anchor="start">U40  RAM, 128K x 8, 15 ns, half unused</text>
+<text x="444" y="4850" class="label" text-anchor="start">Address</text>
+<text x="600" y="4850" class="bus" text-anchor="start">M0 - M15</text>
+<text x="444" y="4870" class="label" text-anchor="start">Data</text>
+<text x="600" y="4870" class="bus" text-anchor="start">D0 - D7</text>
+<text x="444" y="4890" class="label low" text-anchor="start">CE</text>
+<text x="600" y="4890" class="net low" text-anchor="start">RAM_CE</text>
+<text x="444" y="4910" class="label" text-anchor="start">CE</text>
+<text x="600" y="4910" class="net low" text-anchor="start">BUTTONS</text>
+<text x="444" y="4930" class="label low" text-anchor="start">OE</text>
+<text x="600" y="4930" class="net low" text-anchor="start">RAM_OE</text>
+<text x="444" y="4950" class="label low" text-anchor="start">WE</text>
+<text x="600" y="4950" class="net low" text-anchor="start">RAM_WE</text>
+<text x="40" y="5022" class="head" text-anchor="start">Video output</text>
+<text x="150" y="5060" class="net low" text-anchor="end">CSYNC</text>
+<polyline points="156,5056 200,5056" class="wire"/>
+<rect x="200" y="5048" width="60" height="16" rx="3" class="chip"/>
+<text x="230" y="5060" class="pin" text-anchor="middle">910</text>
+<polyline points="260,5056 340,5056 340,5056" class="wire"/>
+<text x="275" y="5051" class="small" text-anchor="start">sync</text>
+<text x="150" y="5094" class="net" text-anchor="end">BURST</text>
+<polyline points="156,5090 200,5090" class="wire"/>
+<rect x="200" y="5082" width="60" height="16" rx="3" class="chip"/>
+<text x="230" y="5094" class="pin" text-anchor="middle">1000</text>
+<polyline points="260,5090 340,5090 340,5056" class="wire"/>
+<text x="275" y="5085" class="small" text-anchor="start">burst</text>
+<text x="150" y="5128" class="net" text-anchor="end">P3</text>
+<polyline points="156,5124 200,5124" class="wire"/>
+<rect x="200" y="5116" width="60" height="16" rx="3" class="chip"/>
+<text x="230" y="5128" class="pin" text-anchor="middle">1000</text>
+<polyline points="260,5124 340,5124 340,5056" class="wire"/>
+<text x="275" y="5119" class="small" text-anchor="start">brightness</text>
+<text x="150" y="5162" class="net" text-anchor="end">WAVE</text>
+<polyline points="156,5158 200,5158" class="wire"/>
+<rect x="200" y="5150" width="60" height="16" rx="3" class="chip"/>
+<text x="230" y="5162" class="pin" text-anchor="middle">560</text>
+<polyline points="260,5158 340,5158 340,5056" class="wire"/>
+<text x="275" y="5153" class="small" text-anchor="start">color</text>
+<polyline points="340,5056 420,5056" class="wire arrow"/>
+<text x="430" y="5060" class="name" text-anchor="start">to the TV, which is 75 ohms: composite video, 1 volt</text>
+</svg>

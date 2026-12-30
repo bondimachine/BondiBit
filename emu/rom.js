@@ -5,16 +5,19 @@
 // one word at a time. For each block of the program it then fills in the loop's addresses and
 // jumps to it, and the loop comes back to the ROM when it is done.
 //
-// Data is stored negated: subtracting it from zero leaves the right value.
+// What never changes stays in the ROM, where the program reads it: `data`, which starts right
+// after a jump over it. The blocks go to RAM, and are stored negated: subtracting a word from
+// zero leaves the right value.
+//
 import { PROGRAM, ROM_SIZE } from './machine.js';
 
-const LOOP = 0xdf00;                       // free RAM, only used while booting
+const LOOP = 0xbf00;                       // the end of the RAM
 const CLEAR = LOOP, MOVE = LOOP + 3, COUNT = LOOP + 18, LEFT = LOOP + 24;
 
-export function buildRom({ blocks }) {
+export function buildRom({ data, blocks }) {
   if (blocks.some(({ at, words }) => at < LEFT + 1 && at + words.length > LOOP))
     throw new RangeError('the program runs into the boot loop');
-  const rom = [];
+  const rom = [0, 0, data.length, ...data.subarray(3)];   // word 0 minus itself is 0: jump
   const fixups = [];                       // constants go after the code, then the blocks
   const op = (a, b, c = rom.length + 3) => { rom.push(a, b, c); };
   const constant = value => ({ value: value & 0xffff });

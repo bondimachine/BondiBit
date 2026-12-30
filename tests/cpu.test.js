@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { Machine, BUTTONS, FRAME } from '../emu/machine.js';
+import { Machine, BUTTONS } from '../emu/machine.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
 import { Player, STATE } from './player.js';
@@ -41,9 +41,9 @@ async function compare(name, image, count, period, pressed = () => new Set()) {
   const m = new Machine(image);
   let jumps = 0;
   for (let n = 0; n < count; n++) {
-    if (n % period === 0) { m.mem[FRAME]++; m.setButtons(frames[n / period]); }
-    const pc = m.pc, a = m.mem[pc], b = m.mem[(pc + 1) & 0xffff];
-    const result = (m.mem[b] - m.mem[a]) & 0xffff;
+    if (n % period === 0) m.nextFrame(frames[n / period]);
+    const { pc, mem } = m, a = mem[pc], b = mem[(pc + 1) & 0xffff];
+    const result = (mem[b] - mem[a]) & 0xffff;
     const expected = [pc, a, (pc + 1) & 0xffff, b, b, result, (pc + 2) & 0xffff].map(hex).join(' ');
     if (log[n] !== expected) assert.equal(log[n], expected, `instruction ${n}`);
     m.step();
@@ -57,7 +57,7 @@ describe('the CPU', { skip, concurrency: true }, () => {
     test(`random memory ${seed} runs exactly as in the emulator`, async () => {
       let x = seed * 0x9e3779b9 >>> 0;
       const random = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x >>> 16; };
-      const { jumps } = await compare(`random${seed}`, Uint16Array.from({ length: 65536 }, random), 15000, 1000);
+      const { jumps } = await compare(`random${seed}`, Uint16Array.from({ length: 0x10000 }, random), 15000, 1000);
       assert.ok(jumps > 100, `only ${jumps} jumps`);
     });
   }
@@ -69,15 +69,19 @@ describe('the CPU', { skip, concurrency: true }, () => {
       x: .word 0
       go: ADD from, x
       ADD from+1, x
+      ADD fixed+1, x
       end: JMP end
-      .org 0xE100
+      .rom
+      fixed: .word 100, 200
+      .ram
+      .org 0x9100
       .word 11, 0, 22`);
-    const image = Uint16Array.from({ length: 65536 }, (_, i) => i * 40503);
+    const image = Uint16Array.from({ length: 0x10000 }, (_, i) => i * 40503);
     image.set(buildRom(program));
     const { m } = await compare('boot', image, 1000, 5000);
     assert.equal(m.pc, program.symbols.get('end'));
-    assert.equal(m.mem[program.symbols.get('x')], 0xffff);
-    assert.deepEqual([...m.mem.slice(0xe100, 0xe103)], [11, 0, 22]);
+    assert.equal(m.mem[program.symbols.get('x')], 199);
+    assert.deepEqual([...m.mem.slice(0x9100, 0x9103)], [11, 0, 22]);
   });
 
   // Starts at three moments of level 1, as this CPU is slow to simulate
@@ -90,7 +94,7 @@ describe('the CPU', { skip, concurrency: true }, () => {
       assert.equal(p.state, STATE.PLAY);
       const image = p.m.mem.slice();
       const x = p.get('wine_x');
-      image.set([3, 3, p.m.idle, 0]); // in the ROM: go straight to the main loop
+      image.set([0, 0, p.m.idle]); // in the ROM: go straight to the main loop
       const { m } = await compare(`game${frames}`, image, 20000, 2500, f => new Set(play(f)));
       assert.equal(m.mem[p.address('state')], STATE.PLAY);
       assert.notEqual(m.mem[p.address('wine_x')], x, 'Wine moved');

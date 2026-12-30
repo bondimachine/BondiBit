@@ -16,17 +16,17 @@
 <body>
 <canvas id="screen" width="256" height="240" aria-label="Game screen"></canvas>
 <p><kbd>← ↑ ↓ →</kbd> move and climb &nbsp; <kbd>X</kbd> A: jump &nbsp; <kbd>Z</kbd> B: run &nbsp;
-  <kbd>Enter</kbd> START &nbsp; <kbd>Shift</kbd> SELECT: restart level</p>
+  <kbd>Enter</kbd> START pause, then <kbd>Z</kbd> restart level</p>
 <p id="stats">Loading…</p>
 <p id="error" role="alert"></p>
 <script type="module">
 import { assemble } from './asm.js';
 import { buildRom } from './rom.js';
-import { Machine, FRAME_BUDGET } from './machine.js';
-import { render, COLORS } from './video.js';
+import { Machine, FRAME_CYCLES } from './machine.js';
+import { COLORS } from './video.js';
 
 const KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
-  KeyX: 'A', KeyZ: 'B', ShiftLeft: 'SELECT', ShiftRight: 'SELECT', Enter: 'START' };
+  KeyX: 'A', KeyZ: 'B', Enter: 'START' };
 const el = id => document.getElementById(id);
 const read = async name => {
   const reply = await fetch(`../programs/${name}`, { cache: 'no-store' });
@@ -41,7 +41,7 @@ try {
   const context = el('screen').getContext('2d');
   const picture = context.createImageData(256, 240);
   const rgba = new Uint32Array(picture.data.buffer);
-  const palette = COLORS.map(c => (0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16) >>> 0);
+  const palette = Object.values(COLORS).map(c => (0xff000000 | (c & 255) << 16 | (c & 0xff00) | c >> 16) >>> 0);
   const pixels = new Uint8Array(256 * 240);
 
   // Whole-number scaling, so every game pixel is the same size
@@ -64,22 +64,21 @@ try {
   addEventListener('keyup', e => { held.delete(KEYS[e.code]); });
   addEventListener('blur', () => held.clear());
 
-  let previous = performance.now(), owed = 0, frames = 0, peak = 0;
+  let previous = performance.now(), owed = 0, frames = 0, used = 0;
   const tick = now => {
     owed = Math.min(owed + (now - previous) * 0.06, 4);
     previous = now;
     let ran = false;
     for (; owed >= 1; owed--) {
-      render(machine.mem, pixels);   // the video latches memory as the frame starts
-      machine.runFrame(new Set([...held, ...tapped]));
+      machine.runFrame(new Set([...held, ...tapped]), pixels);
       tapped.clear();
-      peak = Math.max(peak, machine.used);
+      used += Math.min(machine.used, FRAME_CYCLES);
       ran = true;
       if (++frames % 30 === 0) {
-        const share = (peak / FRAME_BUDGET * 100).toFixed(1);
+        const share = Math.round(used / 30 / FRAME_CYCLES * 100);
         el('stats').textContent = `${instructions} SUBLEQ instructions in memory · ` +
-          `${peak.toLocaleString('en')} run in the busiest recent frame (${share}% of the budget)`;
-        peak = 0;
+          `CPU ${share}% busy at 5.37 MHz`;
+        used = 0;
       }
     }
     if (ran) {

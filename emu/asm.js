@@ -1,8 +1,9 @@
 // Assembler. Every macro expands to SUBLEQ triples and nothing else. See README.md.
 
-import { PROGRAM, DEVICES } from './machine.js';
-import { TILES } from './video.js';
+import { PROGRAM, ROM_SIZE } from './machine.js';
+import { SCREEN, COLORS } from './video.js';
 
+const ROM_DATA = 3;                // after the ROM's first jump, see rom.js
 const Z = '%z', T = '%t', N = '%n'; // always-zero cell and two scratch cells
 
 export function assemble(source, files = {}) {
@@ -10,7 +11,7 @@ export function assemble(source, files = {}) {
   const used = new Uint8Array(0x10000);
   const symbols = new Map(), equs = new Map(), consts = new Map(), legend = new Map();
   const fixups = [];
-  let pc = PROGRAM, line = 0, sub = null, unique = 0, instructions = 0;
+  let pc = PROGRAM, other = ROM_DATA, inRom = false, line = 0, sub = null, unique = 0, instructions = 0;
 
   const fail = msg => { throw new SyntaxError(`line ${line}: ${msg}`); };
   const scoped = name => name.startsWith('@') ? `${sub ?? ''}${name}` : name;
@@ -18,7 +19,10 @@ export function assemble(source, files = {}) {
     if (symbols.has(name) || equs.has(name)) fail(`${name} is already defined`);
     symbols.set(name, value);
   };
+  // .rom and .ram switch between two places to write to, each carrying on where it was
+  const section = rom => { if (rom !== inRom) { [pc, other] = [other, pc]; inRom = rom; } };
   const emit = expr => {
+    if (inRom && pc >= ROM_SIZE) fail('the data does not fit in the ROM');
     if (pc > 0xffff) fail('out of memory');
     if (used[pc]) fail(`address 0x${pc.toString(16)} is already in use`);
     used[pc] = 1;
@@ -29,7 +33,7 @@ export function assemble(source, files = {}) {
 
   function evaluate(text, scope, depth = 0) {
     if (depth > 30) fail(`circular definition: ${text}`);
-    const tokens = text.match(/0x[\da-f]+|\d+|'.'|[%@\w][%@\w.]*|[-+*()]|\S/gi) ?? [];
+    const tokens = text.match(/0x[\da-f]+|\d+|'.'|[%@\w][%@\w.]*|[-+*/()]|\S/gi) ?? [];
     let i = 0;
     const atom = () => {
       const t = tokens[i++];
@@ -43,7 +47,7 @@ export function assemble(source, files = {}) {
       if (equs.has(name)) return evaluate(equs.get(name), scope, depth + 1);
       return fail(`unknown name: ${t}`);
     };
-    const product = () => { let v = atom(); while (tokens[i] === '*') { i++; v *= atom(); } return v; };
+    const product = () => { let v = atom(); while (tokens[i] === '*' || tokens[i] === '/') v = tokens[i++] === '*' ? v * atom() : Math.floor(v / atom()); return v; };
     const sum = () => {
       let v = product();
       while (tokens[i] === '+' || tokens[i] === '-') v = tokens[i++] === '+' ? v + product() : v - product();
@@ -55,7 +59,9 @@ export function assemble(source, files = {}) {
   }
 
   // Raw instruction. Omitting c means "carry on with the next instruction".
-  const op = (a, b, c) => { instructions++; emit(a); emit(b); emit(c ?? pc + 1); };
+  const op = (a, b, c) => {
+    if (inRom) fail('code must be in RAM, as it rewrites itself');
+    instructions++; emit(a); emit(b); emit(c ?? pc + 1); };
   const isConst = x => x.startsWith('#');
   const negated = x => `#-(${x.slice(1)})`;
   const plus = (x, n) => `#(${x.slice(1)})+${n}`;
@@ -142,6 +148,8 @@ export function assemble(source, files = {}) {
       if (symbols.has(name) || equs.has(name)) fail(`${name} is already defined`);
       equs.set(name, expr);
     },
+    '.rom': () => section(true),
+    '.ram': () => section(false),
     '.org': args => { pc = now(args); },
     '.word': args => args.split(',').forEach(x => emit(x.trim())),
     '.fill': args => { const [n, v] = args.split(',').map(x => now(x)); for (let i = 0; i < n; i++) emit(v & 0xffff); },
@@ -158,16 +166,25 @@ export function assemble(source, files = {}) {
     },
     '.graphics': args => {
       const text = files[unquote(args)] ?? fail(`missing file ${args}`);
-      for (const { name, tile, rows, sprite } of parseGraphics(text)) {
-        if (name) define(name, tile);
-        pc = TILES + (sprite ? 2048 : 0) + tile * 8;
-        rows.forEach(emit);
-      }
+      for (const { name, words } of parseGraphics(text)) { label(name); words.forEach(emit); }
     },
   };
 
+  // .repeat a, b, c ... .endrepeat assembles its lines once per value, with ? replaced by it
+  let values = null, body = [];
   source.split('\n').forEach((raw, i) => {
     line = i + 1;
+    const repeat = raw.match(/^\s*\.repeat\s+([^;]+)/);
+    if (repeat) { values = repeat[1].split(',').map(v => v.trim()); body = []; return; }
+    if (/^\s*\.endrepeat/.test(raw)) {
+      for (const v of values) for (const [at, text] of body) { line = at; assembleLine(text.replaceAll('?', v)); }
+      values = null;
+    } else if (values) body.push([line, raw]);
+    else assembleLine(raw);
+  });
+  if (values) fail('.repeat without .endrepeat');
+
+  function assembleLine(raw) {
     let s = raw.replace(/;(?=(?:[^"]*"[^"]*")*[^"]*$).*/, '').trim();
     for (let m; (m = s.match(/^(@?\w+):\s*/)); s = s.slice(m[0].length)) label(scoped(m[1]));
     if (!s) return;
@@ -177,10 +194,13 @@ export function assemble(source, files = {}) {
     const operands = args ? args.split(',').map(x => x.trim()) : [];
     if (operands.length < macro[0] || operands.length > macro[1]) fail(`wrong number of operands for ${name}`);
     macro[2](...operands);
-  });
+  }
+
+  section(false);
+  const data = image.subarray(0, other);
 
   // Fill in operands; each distinct #constant gets one cell after the program.
-  pc = Math.max(PROGRAM, used.subarray(0, DEVICES).lastIndexOf(1) + 1);
+  pc = Math.max(PROGRAM, used.subarray(0, SCREEN).lastIndexOf(1) + 1);
   for (const cell of [Z, T, N]) { define(cell, pc); emit(0); }
   for (const [at, expr, from, scope] of fixups.slice()) {
     line = from;
@@ -189,52 +209,73 @@ export function assemble(source, files = {}) {
     if (!consts.has(value)) { consts.set(value, pc); emit(value); }
     image[at] = consts.get(value);
   }
-  if (pc > DEVICES) fail('program runs into the devices');
+  if (pc > SCREEN) fail('program runs into the video');
 
-  // The parts of memory in use, joining those with small gaps between them
+  // The parts of RAM in use, joining those with small gaps between them
   const blocks = [];
-  for (let at = used.indexOf(1), end; at >= 0; at = used.indexOf(1, end)) {
+  for (let at = used.indexOf(1, ROM_SIZE), end; at >= 0; at = used.indexOf(1, end)) {
     end = at + 1;
     for (let i = end; i < used.length && i < end + 32; i++) if (used[i]) end = i + 1;
     blocks.push({ at, words: image.slice(at, end) });
   }
-  return { image, blocks, symbols, instructions, end: pc, size: pc - PROGRAM };
+  return { image, data, blocks, symbols, instructions, end: pc, size: pc - PROGRAM };
 }
 
-// Graphics file:  "bg NAME" or "sprite NAME" followed by rows of pixels: one 8x8 tile, or any
-// multiple of 16x16, where each 16x16 cell becomes four consecutive tiles (top-left,
-// top-right, bottom-left, bottom-right).
-// Pixels are . 1 2 3.  "glyph X c0 c1 c2 c3 c4" is a 5x7 letter, one hex byte per column,
-// stored at the background tile matching its ASCII code.
+// Graphics file. Every picture becomes words of 4 pixels, line by line, stored negated because
+// drawing is subtracting from zero. Pixels are . 1 2 3, and each picture names those 3 colors.
+//   glyph X c0 c1 c2 c3 c4     a white 5x7 letter, one hex byte per column, as an 8x8 tile
+//   tile NAME colors           8x8 pixels
+//   cell NAME colors           any multiple of 16x16, stored one 16x16 cell after the other
+//   cell NAME colors = OTHER   the same pixels as OTHER
+//   sprite NAME colors         16x16, in lines of 5 words: as is, 2 pixels to the right, and
+//                              both again mirrored
+//   still NAME colors          a sprite without the versions moved to the right
+// Returns [{ name, words }], with all the glyphs from the space to Z first, as GLYPHS. ERASERS goes at
+// the end: all of them again, not negated, as subtracting one of those undoes the drawing.
 export function parseGraphics(text) {
-  const tiles = [], next = { bg: 128, sprite: 1 };
   const lines = text.split('\n').map(l => l.trim());
-  const pack = pixels => [...pixels].reduce((w, p) => w * 4 + '.123'.indexOf(p), 0);
+  const names = Object.keys(COLORS), pictures = [], arts = new Map();
+  const glyphs = Array.from({ length: 59 }, () => new Array(16).fill(0));
+  const fail = (i, why) => { throw new SyntaxError(`graphics line ${i + 1}: ${why}`); };
+  const pack = pixels => {
+    const words = [];
+    for (let x = 0; x < pixels.length; x += 4)
+      words.push(-(pixels[x] | pixels[x + 1] << 4 | pixels[x + 2] << 8 | pixels[x + 3] << 12) & 0xffff);
+    return words;
+  };
   for (let i = 0; i < lines.length; i++) {
-    const [kind, name, ...bytes] = lines[i].split(/\s+/);
+    const at = i, [kind, name, ...rest] = lines[i].split(/\s+/);
     if (!kind || kind.startsWith(';')) continue;
     if (kind === 'glyph') {
-      const cols = bytes.map(h => parseInt(h, 16));
-      const rows = Array.from({ length: 8 }, (_, y) => pack('.' + cols.map(c => c >> y & 1 ? '3' : '.').join('') + '..'));
-      tiles.push({ tile: name.charCodeAt(0), rows });
+      const cols = [0, ...rest.map(h => parseInt(h, 16)), 0, 0];
+      glyphs[name.charCodeAt(0) - 32] = Array.from({ length: 8 }, (_, y) =>
+        pack(cols.map(c => c >> y & 1 ? names.indexOf('white') : 0))).flat();
       continue;
     }
-    if (kind !== 'bg' && kind !== 'sprite') throw new SyntaxError(`graphics line ${i + 1}: ${lines[i]}`);
-    const art = [];
-    while (/^[.123]+$/.test(lines[i + 1 + art.length] ?? '')) art.push(lines[i + 1 + art.length]);
+    const size = { tile: 8, cell: 16, sprite: 16, still: 16 }[kind] ?? fail(at, lines[at]);
+    let art = [];
+    if (rest[3] === '=') art = arts.get(rest[4]) ?? fail(at, `unknown picture ${rest[4]}`);
+    else while (/^[.123]+$/.test(lines[i + 1] ?? '')) art.push(lines[++i]);
+    arts.set(name, art);
+    const colors = [0, ...rest.slice(0, 3).map(c => names.indexOf(c))];
+    if (colors.length !== 4 || colors.includes(-1)) fail(at, `${name} needs 3 known colors`);
     const width = art[0]?.length ?? 0, height = art.length;
-    // Tiles are grouped into 16x16 cells so that each cell's four tiles are consecutive.
-    const cell = width === 8 && height === 8 ? 8 : 16;
-    if (!width || width % cell || height % cell || art.some(r => r.length !== width))
-      throw new SyntaxError(`graphics: ${name} must be 8x8, or a multiple of 16x16 pixels of . 1 2 3`);
-    let first = true;
-    for (let cy = 0; cy < height; cy += cell) for (let cx = 0; cx < width; cx += cell)
-      for (let y = cy; y < cy + cell; y += 8) for (let x = cx; x < cx + cell; x += 8) {
-        tiles.push({ name: first ? name : null, tile: next[kind]++, sprite: kind === 'sprite',
-          rows: art.slice(y, y + 8).map(row => pack(row.slice(x, x + 8))) });
-        first = false;
-      }
-    i += height;
+    if (!width || width % size || height % size || art.some(r => r.length !== width)
+      || (kind !== 'cell' && (width !== size || height !== size))) fail(at, `${name} has a wrong size`);
+    const rows = art.map(row => [...row].map(p => colors['.123'.indexOf(p)]));
+    const words = [];
+    if (kind === 'tile' || kind === 'cell') {
+      for (let y = 0; y < height; y += size) for (let x = 0; x < width; x += size)
+        for (const row of rows.slice(y, y + size)) words.push(...pack(row.slice(x, x + size)));
+    } else {
+      for (const mirrored of [false, true]) for (const shift of kind === 'still' ? [0] : [0, 2])
+        for (const row of rows) {
+          const line = [0, 0, 0, 0, ...(mirrored ? row.toReversed() : row), 0, 0, 0, 0];
+          words.push(...pack(line.slice(4 - shift, 24 - shift)));
+        }
+    }
+    pictures.push({ name, words });
   }
-  return tiles;
+  const all = [{ name: 'GLYPHS', words: glyphs.flat() }, ...pictures];
+  return [...all, { name: 'ERASERS', words: all.flatMap(p => p.words.map(w => -w & 0xffff)) }];
 }

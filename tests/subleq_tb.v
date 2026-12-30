@@ -1,8 +1,8 @@
-// Runs the CPU with an asynchronous 128 KB memory. Checks the address and enables in each
+// Runs the CPU with an asynchronous 8-bit memory: ROM, RAM. Checks the address and enables in each
 // of the 54 cycles of an instruction, and writes one line per instruction with its 6 memory
-// accesses, in words: fetch, a, fetch, b, write, data, fetch. The words 0xFF00-0xFF08 and
-// the ROM, below 0x4000, are read-only, and the frame number and joystick change every `period` instructions, as given in
-// `buttons`.
+// accesses, in words: fetch, a, fetch, b, write, data, fetch. The words from 0xFC00 and
+// the ROM, below 0x8000, are read-only, and the buttons and FRAME in them change every `period`
+// instructions, as given in `buttons`.
 `timescale 1ns/1ps
 module tb;
     reg clk = 0, rst_n = 0;
@@ -16,6 +16,7 @@ module tb;
     reg  [1023:0] image_file, buttons_file, log_file;
     integer count, period, n, step, access, start, frame, i, log;
     reg     half;
+    reg     now;
 
     // Without output enable the RAM gives nothing usable. It writes when write enable rises.
     wire [7:0] data_in = ram_oe_n ? 8'hxx : mem[addr];
@@ -24,7 +25,7 @@ module tb;
 
     always #1 clk = !clk;
     always @(posedge ram_we_n)
-        if (rst_n && addr[16:15] != 0 && !(addr[16:1] >= 16'hff00 && addr[16:1] <= 16'hff08)) mem[addr] <= data_out;
+        if (rst_n && addr[16] && !(&addr[16:11])) mem[addr] <= data_out;
 
     initial begin
         i = $value$plusargs("image=%s", image_file);
@@ -41,9 +42,9 @@ module tb;
         for (n = 0; n < count; n = n + 1) begin
             // A new frame: its number and buttons change between two instructions
             if (n % period == 0) begin
-                {mem[17'h1fe01], mem[17'h1fe00]} = {mem[17'h1fe01], mem[17'h1fe00]} + 16'd1;
-                for (i = 0; i < 8; i = i + 1)
-                    {mem[17'h1fe03 + 2 * i], mem[17'h1fe02 + 2 * i]} = {15'd0, buttons[frame][i]};
+                now = mem[17'h1fe04] ? 1'b0 : 1'b1;
+                for (i = 0; i < 2048; i = i + 1)   // the buttons, and FRAME in the place of the third
+                    mem[17'h1f800 + i] = {7'd0, i[3:1] == 2 ? now : buttons[frame][i[3:1]]};
                 frame = frame + 1;
             end
             for (step = 0; step < 54; step = step + 1) begin

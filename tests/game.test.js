@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SPRITES } from '../emu/video.js';
 import { Player, STATE } from './player.js';
 
 const FLOOR = 11 * 256;
@@ -14,7 +13,8 @@ test('title screen starts a new game', () => {
   assert.match(p.text(5), /2\s+4000\s+01$/);
   assert.equal(p.get('fruit'), 3);
   assert.deepEqual([p.get('wine_x'), p.get('wine_y')], [7 * 256, 7 * 256]);
-  assert.deepEqual([p.get('bolt_x'), p.get('bolt_y')], [14 * 256, FLOOR]);
+  assert.deepEqual([p.get('bolt_start_column'), p.get('bolt_start_row')], [14, 11]);
+  assert.ok(14 * 256 - p.get('bolt_x') <= 16 && p.get('bolt_y') === FLOOR, 'it has just set off');
 });
 
 test('walking, running and jumping', () => {
@@ -93,8 +93,8 @@ test('walking over the spring does nothing', () => {
 
 test('Wine moves hand over hand along a bridge, and reaches the floating apple', () => {
   const p = new Player(); p.start(); p.place(10, 7);
-  p.wait(16, 'UP');
-  assert.equal((p.get('wine_y') + 128) >> 8, 6, 'level with the bridge');
+  for (let i = 0; i < 40 && p.get('wine_y') > 6 * 256; i++) p.frame('UP');
+  assert.ok(p.get('wine_y') > 6 * 256 - 16, 'level with the bridge');
   p.wait(48, 'RIGHT');
   assert.equal(p.get('climbing'), 1);
   assert.equal(p.get('wine_x'), 13 * 256);
@@ -154,12 +154,12 @@ test('START pauses and resumes', () => {
   assert.equal(p.text(0), '');
 });
 
-test('SELECT restarts the level and its score', () => {
+test('B restarts the level from the pause and its score', () => {
   const p = new Player(); p.start();
   p.place(5, 5);
   assert.equal(p.text(3), '1-000800 TOP-000800');
   assert.equal(p.get('fruit'), 2);
-  p.tap('SELECT'); p.until(STATE.PLAY);
+  p.restart(); p.until(STATE.PLAY);
   assert.equal(p.text(3), '1-000000 TOP-000800');
   assert.equal(p.get('fruit'), 3);
 });
@@ -186,8 +186,10 @@ test('the Bolt hunts an idle player down, three times', () => {
     assert.equal(p.get('lives'), left);
   }
   assert.equal(p.state, STATE.ENDED);
+  p.settle();
   assert.equal(p.text(12), 'GAME OVER');
   p.tap('START');
+  p.settle();
   assert.equal(p.text(23), 'PRESS START');
 });
 
@@ -204,14 +206,37 @@ test('the bonus counts down by 100 and stops at zero', () => {
 
 test('the Bottle comes to the door once all the fruit is collected, and they meet', () => {
   const p = new Player(); p.start();
-  const spriteAt = slot => [...p.m.mem.slice(SPRITES + slot * 4, SPRITES + slot * 4 + 2)];
   p.place(5, 5); p.place(13, 8);
-  assert.equal(spriteAt(12)[0], 240, 'hidden while fruit is left');
+  assert.ok(!p.shown('bottle_box'), 'hidden while fruit is left');
   p.place(2, 10);
   assert.equal(p.get('fruit'), 0);
-  assert.deepEqual(spriteAt(12), [3 * 16, 3 * 16], 'at the door');
+  assert.deepEqual(p.box('bottle_box'), [3 * 16, 3 * 16], 'at the door');
   p.place(3, 3);
   assert.equal(p.state, STATE.CLEARED);
-  assert.deepEqual([spriteAt(0), spriteAt(12)], [[48, 39], [48, 57]], 'side by side');
-  assert.equal(spriteAt(16)[0], 32, 'under a heart');
+  p.settle();
+  assert.deepEqual([p.box('wine_box'), p.box('bottle_box')], [[36, 48], [56, 48]], 'side by side');
+});
+
+test('actors leave the scenery behind them as it was', () => {
+  const p = new Player(); p.start();
+  const before = p.scenery(48);
+  const moves = [['LEFT'], ['DOWN'], ['LEFT', 'A'], ['RIGHT'], ['UP'], ['RIGHT', 'B', 'A'], []];
+  let changed = 0;
+  for (let i = 0; i < 400 && p.state === STATE.PLAY; i++) {
+    p.frame(...moves[(i >> 4) % moves.length]);
+    if (p.m.overran) continue;             // it may be in the middle of a drawing
+    changed += p.m.mem.slice(0xc000 + 48 * 64, 0xfc00).some((w, k) => w !== before[k]);
+    const now = p.scenery(48);
+    if (p.get('fruit') === 3) assert.ok(now.every((w, k) => w === before[k]), `frame ${i}`);
+  }
+  assert.ok(changed > 100);
+});
+
+test('fruit disappears without a trace, even behind Wine', () => {
+  const p = new Player(); p.start();
+  const words = () => { const s = p.scenery(80); return Array.from({ length: 64 }, (_, i) => s[(i >> 2) * 64 + 5 * 4 + i % 4]); };
+  assert.ok(words().some(Boolean));
+  p.place(5, 5);
+  assert.equal(p.get('fruit'), 2);
+  assert.ok(words().every(w => w === 0));
 });
