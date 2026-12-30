@@ -1,0 +1,1554 @@
+; GLUG! - a single-screen platform game for a computer with one instruction.
+; You are Gota, a plumber in a pointed raincoat. A beetle, a rubber duck and an old sock keep coming out
+; of the drain and walk along the ledges. Hit a ledge from below to tip over what is on it, then touch
+; it to flush it before it gets up, faster. The soap makes all of them slip for a while.
+; Boya, a small diver, is player 2. With two players there are only two critters at once, as Boya is
+; drawn with the routine of the third one. The variables of the player that is moving are gota_x and so
+; on: to move Boya, swap_players changes them for the other ones, and then back.
+;
+; Positions are in 1/16 pixel: a 16x16 cell is 256 units. There are 30 steps per second. Gota moves in
+; all of them, but only one critter does in each step, so each critter moves 10 times per second.
+; The grid is 18 wide: the 16 visible columns, plus one on each side that repeats the opposite edge.
+; The drawing, text and sound routines are those of game.sq.
+
+.equ BUTTONS   0xFF00
+.equ bit_right 0x4000
+.equ bit_left  0x2000
+.equ bit_down  0x1000
+.equ bit_up    0x0800
+.equ bit_start 0x0400
+.equ bit_b     0x0200
+.equ bit_a     0x0100
+
+.equ SCREEN   0xC000
+.equ LINE     64
+.equ TILE_ROW 512
+.equ SHOWN    14                ; from each digit to its copy on the screen
+
+; Grid cells: only solid ones are positive
+.equ DRAIN  2
+.equ LEDGE  1
+.equ EMPTY  0
+.equ SOAP  -1
+
+.equ STRIDE 18
+.equ GRID_SIZE 306          ; 18 x 17
+.equ CENTER 128
+.equ JUMP_SPEED 168         ; three cells and a bit: enough to get onto the next ledge
+.equ GRAVITY 16
+.equ MAX_FALL 128
+.equ FLOOR_Y 3328           ; row 13, on the floor
+.equ TOP_Y 1024             ; row 4, on the top ledge
+.equ BUMP_TIME 5            ; steps a ledge stays hit
+.equ TIPPED_TIME 55         ; moves of a critter, 10 per second
+.equ SLIP_TIME 130         ; steps
+.equ SAFE_TIME 60
+.equ SPAWN_TIME 55
+
+; Notes: the ticks between two changes of the wave, minus 1, negated and in the high byte. There are
+; 62,799 ticks per second.
+.equ REST 0
+.equ A3  -142*256
+.equ C4  -119*256
+.equ D4  -106*256
+.equ E4  -94*256
+.equ F4  -89*256
+.equ G4  -79*256
+.equ A4  -70*256
+.equ B4  -63*256
+.equ C5  -59*256
+.equ Cs5 -56*256
+.equ D5  -52*256
+.equ Ds5 -49*256
+.equ E5  -47*256
+.equ F5  -44*256
+.equ G5  -39*256
+.equ A5  -35*256
+
+; Game states
+.equ TITLE   0
+.equ LOADING 1
+.equ PLAY    2
+.equ PAUSED  3
+.equ HIT     4
+.equ CLEARED 5
+.equ ENDED   6
+
+; What a critter is doing. Comparing the order is faster than looking for one of them
+.equ GONE    0
+.equ WALKING 1
+.equ FALLING 2
+.equ TIPPED  3
+
+        CALL show_title
+
+; ---------------------------------------------------------------- main loop
+; One step of the game every two frames, as in game.sq, or every four with two players
+next:   CALL count_frames
+        JGE frames, pace, step
+idle:   JMP next
+step:   SUB pace, frames
+        JLE frames, #2, @soon
+        MOV #2, frames
+@soon:  CALL read_buttons
+        CALL play_sound
+; the states are in order, and comparing that is shorter than looking for each one
+        JLE state, title
+        JLE state, #LOADING, loading
+        JLE state, #PLAY, play
+        JLE state, #PAUSED, paused
+        JLE state, #HIT, hit
+        JLE state, #CLEARED, cleared
+        JLE start_hit, next             ; the end
+        CALL show_title
+        JMP next
+title:  CLR two
+        JGT start_hit, begin
+        JLE btn_b, next
+        MOV #1, two
+begin:  CLR level
+        MOV #3, lives                   ; for both, and 2 more
+        ADD two, lives
+        ADD two, lives
+        MOV #zeros, src
+        MOV #score, dst
+        CALL copy_score
+        MOV #2, pace
+        MOV #32, walk
+        MOV #JUMP_SPEED, leap
+        MOV #GRAVITY, gravity
+        MOV #MAX_FALL, max_fall
+        JLE two, @paced
+        MOV #4, pace                    ; half the steps, so each one goes twice as far
+        MOV #64, walk
+        MOV #352, leap
+        MOV #64, gravity
+        MOV #240, max_fall
+@paced: CALL begin_level
+        JMP next
+
+loading:
+        CALL load_row
+        JMP next
+
+play:   JGT start_hit, pause
+        CALL animate_gota
+        CALL count_frames
+        ADD #1, turn
+        JLE turn, #2, @turn
+        JGT two, @again
+        JLE turn, #3, @turn
+@again: MOV #1, turn
+        CALL check_soap
+@turn:  JLE turn, #1, @one
+        JLE turn, #2, @two
+        CALL move_c3
+        CALL draw_c3
+        JMP @gota
+@one:   CALL move_c1
+        CALL draw_c1
+        JMP @gota
+@two:   CALL move_c2
+        CALL draw_c2
+@gota:  CALL count_frames
+        CALL run_bump
+        CALL act
+        JNE state, #PLAY, next
+        JLE two, @alone
+        CALL count_frames
+        CALL swap_players
+        CALL read_second
+        CALL play_sound                 ; twice in each step, to keep the tempo
+        CALL act
+        JGT turn, #1, @dirty
+        CALL check_soap
+@dirty:
+        JNE state, #PLAY, @hurt
+        CALL animate_gota
+@hurt:  CALL swap_players
+        JNE state, #PLAY, next
+@alone: CALL check_clear
+        JMP next
+pause:  MOV #PAUSED, state
+        SUBLEQ #REST, SOUND
+        MOV #text_paused, src
+        MOV #SCREEN+TILE_ROW+2*25, dst
+        CALL print
+        JMP next
+
+paused: SUBLEQ #REST, SOUND
+        JLE start_hit, next
+        MOV #PLAY, state
+        SUBLEQ music_note, SOUND
+        MOV #text_blank, src
+        MOV #SCREEN+TILE_ROW+2*25, dst
+        CALL print
+        JMP next
+
+hit:    SUB #1, timer
+        JGT timer, next
+        SUB #1, lives
+        CALL draw_lives
+        JLE lives, game_over
+        MOV #PLAY, state                ; the critters go on where they were
+        JLE loser, @first
+        CALL swap_players
+        CALL place_gota
+        CALL swap_players
+        JMP @on
+@first: CALL place_gota
+@on:
+        CALL start_music
+        JMP next
+game_over:
+        CALL show_end
+        JMP next
+
+cleared:
+        SUB #1, timer
+        JGT timer, next
+        ADD #1, level
+        CALL begin_level
+        JMP next
+
+; pad is negative in a new frame, and always has the 1 of last_frame
+.sub count_frames
+        MOV BUTTONS, pad
+        ADD last_frame, pad
+        JLE pad, @new
+        RET
+@new:   ADD #0x8000, last_frame
+        ADD #0x8000, pad
+        ADD #1, frames
+.endsub
+
+; ---------------------------------------------------------------- sound
+; Writing to the ROM loads the note. Tunes are pairs of a note and its steps; after the last one,
+; a pair with 0 steps says where to go on. The music keeps its place under the effects, which
+; just end. To start one, aim `music` or `effect` at it and leave 1 step of the one before.
+.sub play_sound
+        SUBLEQ #1, music_left, @music
+@effect: JLE effect_left, @done
+        SUB #1, effect_left
+        JGT effect_left, @done
+        LOAD effect, note
+        ADD #1, effect
+        LOAD effect, effect_left
+        ADD #1, effect
+        JLE effect_left, @back
+        SUBLEQ note, SOUND
+        RET
+@back:  SUBLEQ music_note, SOUND
+@done:  RET
+@again: MOV music_note, music
+@music: LOAD music, music_note
+        ADD #1, music
+        LOAD music, music_left
+        ADD #1, music
+        JLE music_left, @again
+        JGT effect_left, @effect
+        SUBLEQ music_note, SOUND
+.endsub
+
+.sub be_quiet
+        SUBLEQ #REST, SOUND
+        CLR effect_left
+        MOV #silence, music
+        MOV #1, music_left
+.endsub
+
+; ---------------------------------------------------------------- input
+; In: pad. Out: btn_* = 1 while the button is down, and *_hit = 1 only on the step it goes down.
+.sub read_buttons
+        NEG btn_a, a_hit
+        NEG btn_start, start_hit
+.repeat right, left, down, up, start, b, a
+        CLR btn_?
+        SUBLEQ #bit_?, pad, @not_?
+        ADD #1, btn_?
+        JMP @done_?
+@not_?: ADD #bit_?, pad
+@done_?:
+.endrepeat
+        ADD btn_a, a_hit
+        ADD btn_start, start_hit
+        MOV pad, pad_low
+.endsub
+
+; The same for player 2, whose buttons are in the low byte. pad_low is that byte plus 1. No START
+.sub read_second
+        NEG btn_a, a_hit
+        CLR btn_right
+        CLR btn_left
+        CLR btn_b
+        CLR btn_a
+        SUBLEQ #0x80, pad_low, @odd     ; the frame
+        JMP @even
+@odd:   ADD #0x80, pad_low
+@even:
+.repeat right, left, down, up, start, b, a
+        SUBLEQ #bit_?/256, pad_low, @not_?
+        ADD #1, btn_?
+        JMP @done_?
+@not_?: ADD #bit_?/256, pad_low
+@done_?:
+.endrepeat
+        ADD btn_a, a_hit
+.endsub
+
+; ---------------------------------------------------------------- grid
+; In: cx, cy = a point near Gota. Out: cell = its type, look_at = its address, look_column (-1 to 16),
+; look_row, and cx, cy = the position inside the cell (0 to 255).
+; It starts from the last cell it found, which is the same one or the next.
+.sub look
+        SUB look_x, cx
+@x:     JLT cx, @left
+        JGE cx, #256, @right
+        SUB look_y, cy
+@y:     JLT cy, @up
+        JGE cy, #256, @down
+        LOAD look_at, cell
+        RET
+@left:  ADD #256, cx
+        SUB #256, look_x
+        SUB #1, look_column
+        SUB #1, look_at
+        JMP @x
+@right: SUB #256, cx
+        ADD #256, look_x
+        ADD #1, look_column
+        ADD #1, look_at
+        JMP @x
+@up:    ADD #256, cy
+        SUB #256, look_y
+        SUB #1, look_row
+        SUB #STRIDE, look_at
+        JMP @y
+@down:  SUB #256, cy
+        ADD #256, look_y
+        ADD #1, look_row
+        ADD #STRIDE, look_at
+        JMP @y
+.endsub
+
+; Draws the 16x16 picture `picture` at column, row, over whatever was there. No actor may be there:
+; swap_cell is for that.
+.sub draw_cell
+        CALL find_cell
+; Pointers live inside the instructions that use them. To aim them, move them all by the
+; distance from where the last drawing left them.
+        MOV cell_dst, back
+        SUB dst, back
+        MOV cell_src, from
+        SUB picture, from
+        MOV dst, cell_dst
+        ADD #16*LINE, cell_dst
+        ADD #64, picture
+        MOV picture, cell_src
+.repeat 0, 1, 2, 3
+        SUB back, @zero?
+        SUB back, @zero?+1
+        SUB back, @copy?+1
+        SUB from, @copy?
+.endrepeat
+        MOV #16, rows
+@row:
+.repeat 0, 1, 2, 3
+@zero?: SUBLEQ SCREEN+?, SCREEN+?
+@copy?: SUBLEQ ?, SCREEN+?                ; pictures are stored negated
+        ADD #LINE, @zero?
+        ADD #LINE, @zero?+1
+        ADD #LINE, @copy?+1
+        ADD #4, @copy?
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Changes the 16x16 picture `gone`, at column, row, for `picture`, even behind an actor.
+.sub swap_cell
+        CALL count_frames
+        CALL find_cell
+        ADD #ERASERS-GLYPHS, gone
+.repeat 0, 1, 2, 3
+        MOV gone, @erase?
+        ADD #?, @erase?
+        MOV picture, @draw?
+        ADD #?, @draw?
+        MOV dst, @erase?+1
+        ADD #?, @erase?+1
+        MOV @erase?+1, @draw?+1
+.endrepeat
+        MOV #16, rows
+@row:
+.repeat 0, 1, 2, 3
+@erase?: SUBLEQ 0, 0
+@draw?: SUBLEQ 0, 0
+        ADD #4, @erase?
+        ADD #4, @draw?
+        ADD #LINE, @erase?+1
+        ADD #LINE, @draw?+1
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Draws the 8x8 picture `picture` at dst, which moves on to the next tile.
+.sub draw_tile
+        MOV tile_dst, back
+        SUB dst, back
+        MOV tile_src, from
+        SUB picture, from
+        MOV dst, tile_dst
+        ADD #8*LINE, tile_dst
+        MOV picture, tile_src
+        ADD #16, tile_src
+        ADD #2, dst
+.repeat 0, 1
+        SUB back, @zero?
+        SUB back, @zero?+1
+        SUB back, @copy?+1
+        SUB from, @copy?
+.endrepeat
+        MOV #8, rows
+@row:
+.repeat 0, 1
+@zero?: SUBLEQ SCREEN+?, SCREEN+?
+@copy?: SUBLEQ ?, SCREEN+?
+        ADD #LINE, @zero?
+        ADD #LINE, @zero?+1
+        ADD #LINE, @copy?+1
+        ADD #2, @copy?
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Draws the letter `char` at dst, which moves on.
+.sub draw_char
+        MOV char, picture
+        SUB #' ', picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD #GLYPHS, picture
+        CALL draw_tile
+.endsub
+
+; dst = where the cell at column, row is on the screen
+.sub find_cell
+        MOV row, units
+        CALL times_256
+        ADD column, units
+        ADD units, units
+        ADD units, units
+        MOV units, dst
+        ADD #SCREEN, dst
+.endsub
+
+; ---------------------------------------------------------------- Gota
+; With two players this goes twice in each step, so these times last the same
+.sub act
+        SUB #1, spawn_wait
+        SUBLEQ #1, slipping, @dry
+        JMP @go
+@dry:   CLR slipping
+@go:
+        CALL move_gota
+        CALL count_frames
+        CALL check_critters
+.endsub
+
+.sub swap_players
+.repeat gota_x, gota_y, speed_y, grounded, facing, moving, safe, btn_a
+        CLR minus_one
+        SUB ?, minus_one
+        CLR minus_other
+        SUB other_?, minus_other
+        CLR ?
+        SUB minus_other, ?
+        CLR other_?
+        SUB minus_one, other_?
+.endrepeat
+        MOV #1, probe
+        SUB second, probe
+        MOV probe, second
+.endsub
+
+.sub move_gota
+        MOV walk, speed
+        JLE btn_b, @slow
+        ADD #16, speed
+@slow:  CLR moving
+        JGT btn_right, @right
+        JLE btn_left, @jump
+        MOV #1, facing
+        MOV #1, moving
+        SUB speed, gota_x
+        MOV #48, edge
+        CALL look_side
+        JLE wall, @jump
+        ADD #256, gota_x
+        SUB cx, gota_x
+        JMP @jump
+@right: CLR facing
+        MOV #1, moving
+        ADD speed, gota_x
+        MOV #207, edge
+        CALL look_side
+        JLE wall, @jump
+        SUB cx, gota_x
+        SUB #1, gota_x
+@jump:  JLE grounded, @fall
+        JLE a_hit, @fall
+        NEG leap, speed_y
+        MOV #sfx_jump, effect
+        MOV #1, effect_left
+@fall:  CLR grounded
+        ADD gravity, speed_y
+        JLE speed_y, max_fall, @drop
+        MOV max_fall, speed_y
+@drop:  ADD speed_y, gota_y
+        JGE gota_y, @below              ; the top of the screen
+        CLR gota_y
+        CLR speed_y
+@below: CALL touch
+; leaving one side of the screen enters the other
+        JGE gota_x, #-CENTER, @not_left
+        ADD #4096, gota_x
+@not_left:
+        JLT gota_x, #4096-CENTER, @not_right
+        SUB #4096, gota_x
+@not_right:
+.endsub
+
+; wall is positive if the side `edge` units from gota_x is inside a block
+.sub look_side
+        MOV gota_x, cx
+        ADD edge, cx
+        MOV gota_y, cy
+        ADD #40, cy
+        CALL look
+        MOV cell, wall
+        JGT wall, @done
+        JLE cy, #56, @done              ; 199 units below: the same cell, or the next one
+        MOV look_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, wall
+@done:
+.endsub
+
+; Lands on, or bumps into, whatever is 56 or 200 units from gota_x.
+.sub touch
+        MOV gota_x, cx
+        ADD #56, cx
+        MOV gota_y, cy
+        ADD #32, cy
+        JLT speed_y, @look
+        ADD #224, cy
+@look:  CALL look
+        JGT cell, @solid
+        JLE cx, #111, @done             ; 144 units to the right: the same cell, or the next one
+        MOV look_at, probe
+        ADD #1, probe
+        LOAD probe, cell
+        JLE cell, @done
+@solid: JLT speed_y, @rising
+        SUB cy, gota_y
+        MOV #1, grounded
+        CLR speed_y
+        RET
+@rising:
+        ADD #256, gota_y
+        SUB cy, gota_y
+        CLR speed_y
+; the ledge over the middle of Gota is the one that is hit, if there is one
+        MOV gota_x, cx
+        ADD #CENTER, cx
+        MOV gota_y, cy
+        SUB #16, cy
+        CALL look
+        JNE cell, #LEDGE, @done
+        CALL hit_ledge
+@done:
+.endsub
+
+; ---------------------------------------------------------------- ledges
+; Hits the ledge at look_column, look_row: it lights up, and the critters on it tip over.
+.sub hit_ledge
+        CALL end_bump
+        MOV look_column, bump_column
+        JGE bump_column, @not_left
+        ADD #16, bump_column
+@not_left:
+        JLT bump_column, #16, @not_right
+        SUB #16, bump_column
+@not_right:
+        MOV look_row, bump_row
+        MOV #BUMP_TIME, bump_left
+        MOV ledge_picture, gone
+        MOV hit_picture, picture
+        MOV bump_column, column
+        MOV bump_row, row
+        CALL swap_cell
+        MOV #sfx_bump, effect
+        MOV #1, effect_left
+        MOV bump_column, units
+        CALL times_256
+        MOV units, bump_x
+        MOV look_y, bump_y
+        SUB #256, bump_y
+.repeat c1, c2, c3
+        JLE ?_state, @miss_?
+        JEQ ?_state, #FALLING, @miss_?
+        JNE ?_y, bump_y, @miss_?
+        MOV ?_x, probe
+        SUB bump_x, probe
+        JGE probe, #224, @miss_?
+        JLE probe, #-224, @miss_?
+        MOV #TIPPED, ?_state
+        MOV #TIPPED_TIME, ?_time
+        CALL tip_points
+@miss_?:
+.endrepeat
+.endsub
+
+.sub run_bump
+        JLE bump_left, @done
+        SUB #1, bump_left
+        JGT bump_left, @done
+        MOV #1, bump_left
+        CALL end_bump
+@done:
+.endsub
+
+; Puts the ledge back as it was.
+.sub end_bump
+        JLE bump_left, @done
+        CLR bump_left
+        MOV hit_picture, gone
+        MOV ledge_picture, picture
+        MOV bump_column, column
+        MOV bump_row, row
+        CALL swap_cell
+@done:
+.endsub
+
+; ---------------------------------------------------------------- critters
+; A critter walks cell by cell: ?_at is the cell of the grid it is in, or going to, and ?_part what is
+; left to get there. ?_speed is 64 or, when angry, 128, so it always stops at each cell.
+; coming = 1 if it is time for another critter, which starts at next_x and next_at, towards next_dir
+.sub come_out
+        CLR coming
+        JLE waiting, @wait
+        JGT spawn_wait, @wait
+        JLE gota_y, #TOP_Y+256, @wait   ; not on top of a player
+        JLE other_gota_y, #TOP_Y+256, @wait
+        MOV #1, coming
+        SUB #1, waiting
+        MOV #SPAWN_TIME, spawn_wait
+        JGT next_dir, @left
+        MOV #1, next_dir
+        MOV #8*256, next_x
+        MOV #grid+4*STRIDE+9, next_at
+        RET
+@left:  MOV #-1, next_dir
+        MOV #7*256, next_x
+        MOV #grid+4*STRIDE+8, next_at
+@wait:
+.endsub
+
+.repeat c1, c2, c3
+.sub move_?
+        JLE ?_state, @gone
+        JGT slipping, @done
+        JGT ?_state, #FALLING, @tipped
+        JGT ?_state, #WALKING, @fall
+        JGT ?_part, @walk
+        MOV ?_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, cell
+        JGT cell, @held
+        MOV #FALLING, ?_state
+        CLR ?_part
+        JMP @fall
+@held:  MOV #256, ?_part
+        ADD ?_dir, ?_at
+@walk:  SUB ?_speed, ?_part
+        ADD #1, ?_foot
+        JLE ?_foot, #1, @step
+        CLR ?_foot
+@step:  JGT ?_dir, @right
+        SUB ?_speed, ?_x
+        JGE ?_x, #-CENTER, @done
+        ADD #4096, ?_x
+        ADD #16, ?_at
+        JMP @side
+@right: ADD ?_speed, ?_x
+        JLT ?_x, #4096-CENTER, @done
+        SUB #4096, ?_x
+        SUB #16, ?_at
+@side:  JNE ?_y, #FLOOR_Y, @done        ; off the floor: back to the drain
+        MOV #GONE, ?_state
+        ADD #1, waiting
+        RET
+@fall:  ADD #128, ?_y
+        ADD #128, ?_part
+        JLT ?_part, #256, @done
+        CLR ?_part
+        ADD #STRIDE, ?_at
+        MOV ?_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, cell
+        JLE cell, @done
+        MOV #WALKING, ?_state
+        RET
+@tipped:
+        SUB #1, ?_time
+        JGT ?_time, @done
+        MOV #WALKING, ?_state
+        MOV #128, ?_speed
+        MOV #sfx_ring, effect
+        MOV #1, effect_left
+        RET
+@gone:  CALL come_out
+        JLE coming, @done
+        MOV #WALKING, ?_state
+        MOV critter_speed, ?_speed
+        MOV #TOP_Y, ?_y
+        CLR ?_part
+        MOV next_dir, ?_dir
+        MOV next_x, ?_x
+        MOV next_at, ?_at
+@done:
+.endsub
+
+.sub draw_?
+        JLE ?_state, @hide
+        MOV ?_x, x
+        MOV ?_y, y
+        CLR flip
+        JGT ?_dir, @face
+        MOV #1, flip
+@face:  JGT ?_state, #FALLING, @tipped
+        JGT slipping, @slipped
+        MOV #SPR_?_A, sprite
+        JLE ?_speed, #64, @calm
+        ADD #512, sprite                ; the angry ones follow
+@calm:  JLE ?_foot, @draw
+        ADD #256, sprite                ; the other step comes right after
+        JMP @draw
+@tipped: JGT ?_time, #12, @slipped
+        MOV ?_foot, flip                ; about to get up: it shakes
+        MOV #1, ?_foot
+        SUB flip, ?_foot
+@slipped: MOV #SPR_?_TIPPED, sprite
+@draw:  CALL place
+        CALL swap_?
+        RET
+@hide:  MOV #SCREEN, box
+        MOV #SPR_NOTHING, picture
+        CALL swap_?
+.endsub
+.endrepeat
+
+; ---------------------------------------------------------------- rules
+.sub tip_points
+        MOV #sfx_tip, effect
+        MOV #score+4, digit
+        MOV #5, amount
+        CALL add_score
+.endsub
+
+.sub off_points
+        MOV #sfx_off, effect
+        MOV #1, effect_left
+        MOV #score+3, digit
+        MOV #5, amount
+        CALL add_score
+.endsub
+
+; Touching a critter flushes it if it is tipped or slipping. If not, it costs a life.
+.sub check_critters
+        SUBLEQ #1, safe, @unsafe
+        JMP @look
+@unsafe: CLR safe
+@look:
+.repeat c1, c2, c3
+        JLE ?_state, @no_?
+        MOV gota_x, probe
+        SUB ?_x, probe
+        JGE probe, #160, @no_?
+        JLE probe, #-160, @no_?
+        MOV gota_y, probe
+        SUB ?_y, probe
+        JGE probe, #192, @no_?
+        JLE probe, #-192, @no_?
+        JGT slipping, @off_?
+        JGT ?_state, #FALLING, @off_?
+        JGT safe, @no_?
+        CALL lose_life
+        RET
+@off_?: MOV #GONE, ?_state
+        CALL draw_?
+        CALL off_points
+@no_?:
+.endrepeat
+.endsub
+
+.sub check_soap
+        MOV gota_x, cx
+        ADD #CENTER, cx
+        MOV gota_y, cy
+        ADD #CENTER, cy
+        CALL look
+        JNE cell, #SOAP, @done
+        STORE #EMPTY, look_at
+        MOV #GFX_SOAP, gone
+        MOV #GFX_BLANK, picture
+        MOV look_column, column
+        MOV look_row, row
+        CALL swap_cell
+        MOV #SLIP_TIME, slipping
+        MOV #sfx_soap, effect
+        MOV #1, effect_left
+        MOV #score+3, digit
+        MOV #2, amount
+        CALL add_score
+@done:
+.endsub
+
+.sub check_clear
+        JGT waiting, @done
+.repeat c1, c2, c3
+        JGT ?_state, @done
+.endrepeat
+        MOV #CLEARED, state
+        MOV #60, timer
+        CALL be_quiet
+        MOV #tune_clear, music
+        MOV #text_clear, src
+        MOV #SCREEN+TILE_ROW+2*20, dst
+        CALL print
+@done:
+.endsub
+
+.sub lose_life
+        MOV #HIT, state
+        MOV second, loser
+        MOV #45, timer
+        CALL be_quiet
+        MOV #tune_hit, music
+        MOV #SPR_GOTA_OUT, sprite
+        CALL draw_gota
+.endsub
+
+; Adds `amount` (0 to 9) to the score digit at `digit`, carrying to the left.
+.sub add_score
+@next:  LOAD digit, probe
+        ADD amount, probe
+        STORE probe, digit
+        JLE probe, #'9', @added
+        SUB #10, probe
+        STORE probe, digit
+        MOV #1, amount
+        SUB #1, digit
+        JGE digit, #score, @next
+@added:
+; a new best score?
+        MOV #score, src
+        MOV #top, dst
+@compare:
+        LOAD src, probe
+        LOAD dst, cell
+        JGT probe, cell, @best
+        JLT probe, cell, @show
+        ADD #1, src
+        ADD #1, dst
+        JLT src, #score+6, @compare
+        JMP @show
+@best:  MOV #score, src
+        MOV #top, dst
+        CALL copy_score
+@show:  CALL draw_score
+.endsub
+
+; Copies six digits from src to dst.
+.sub copy_score
+        MOV #6, units
+@next:  LOAD src, probe
+        STORE probe, dst
+        ADD #1, src
+        ADD #1, dst
+        SUB #1, units
+        JGT units, @next
+.endsub
+
+; ---------------------------------------------------------------- sprites
+.sub animate_gota
+        ADD moving, stride_time         ; change step every second update
+        JLE stride_time, #1, @same
+        CLR stride_time
+        MOV #1, probe
+        SUB stride, probe
+        MOV probe, stride
+@same:  JLE safe, @seen                 ; blinks after losing a life
+        ADD #1, blink
+        JLE blink, #2, @seen
+        JLE blink, #3, @unseen
+        CLR blink
+@unseen: MOV #SPR_NOTHING, sprite
+        JLE second, @draw
+        SUB #SPR_BOYA_STAND-SPR_GOTA_STAND, sprite
+        JMP @draw
+@seen:  MOV #SPR_GOTA_STAND, sprite
+        JLE grounded, @step
+        JLE moving, @draw
+        JLE stride, @draw
+@step:  MOV #SPR_GOTA_WALK, sprite
+@draw:  CALL draw_gota
+.endsub
+
+.sub draw_gota
+        MOV gota_x, x
+        MOV gota_y, y
+        MOV facing, flip
+        CALL place
+        JGT second, @boya
+        CALL swap_gota
+        RET
+@boya:  ADD #SPR_BOYA_STAND-SPR_GOTA_STAND, picture     ; the same pictures, in the same order
+        CALL swap_c3
+.endsub
+
+; Finds `box`, the word of the screen for x, y, and `picture`, the version of `sprite` to draw there.
+; Drawing is subtracting the picture from the screen, so adding it again leaves what was behind,
+; whatever it was and in any order. An actor over the scenery shows the sum of both colors: the soap is
+; the only thing they walk over. A word is 64 units wide, and x can be a bit below 0.
+.sub place
+        CALL count_frames               ; before each drawing, so no frame is missed
+        MOV x, units
+        ADD #161, units                 ; one more than needed, as SUBLEQ also jumps with 0
+        MOV #SCREEN-2, box
+.repeat 4096, 2048, 1024, 512, 256, 128, 64
+        SUBLEQ #?, units, @under_?
+        ADD #?/64, box
+        JMP @next_?
+@under_?: ADD #?, units
+@next_?:
+.endrepeat
+        MOV sprite, picture
+        JLE units, #32, @even
+        ADD #64, picture                ; 2 pixels to the right
+@even:  JLE flip, @line
+        ADD #128, picture
+@line:  MOV y, units                    ; a line, 16 units, is 64 words
+        ADD units, units
+        ADD units, units
+        ADD units, box
+.endsub
+
+; Takes an actor away and draws `picture`, of 4 words by 16 lines, at `box`. Both are lists with an
+; instruction for each word, done in pairs, so the actor is never missing from the screen.
+; The lists take turns. What one drew last is what it must erase now, so it only moves on to the
+; erasers. The other one moves to the new picture and place.
+; All of them have three empty lines at the top
+.equ WORDS_gota 12..63
+.equ WORDS_c1 12..63
+.equ WORDS_c2 12..63
+.equ WORDS_c3 12..63
+.repeat gota, c1, c2, c3
+.sub swap_?
+        JNE box, ?_box, @go
+        JNE picture, ?_box+1, @go
+        RET
+@go:    MOV box, ?_box
+        MOV picture, ?_box+1
+        JGT ?_turn, @odd
+        MOV #1, ?_turn
+        MOV ?_src_b, from
+        SUB picture, from
+        MOV ?_dst_b, back
+        SUB box, back
+        MOV picture, ?_src_b
+        MOV box, ?_dst_b
+        ADD #ERASERS-GLYPHS, ?_src_a
+.repeat WORDS_?
+        ADD #ERASERS-GLYPHS, @a??
+        SUB from, @b??
+        SUB back, @b??+1
+.endrepeat
+        JMP @draw
+@odd:   CLR ?_turn
+        MOV ?_src_a, from
+        SUB picture, from
+        MOV ?_dst_a, back
+        SUB box, back
+        MOV picture, ?_src_a
+        MOV box, ?_dst_a
+        ADD #ERASERS-GLYPHS, ?_src_b
+.repeat WORDS_?
+        ADD #ERASERS-GLYPHS, @b??
+        SUB from, @a??
+        SUB back, @a??+1
+.endrepeat
+@draw:
+.repeat WORDS_?
+@a??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+@b??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+.endrepeat
+.endsub
+.endrepeat
+
+.sub hide_actors
+        MOV #SCREEN, box
+        MOV #SPR_NOTHING, picture
+        CALL swap_gota
+.repeat c1, c2, c3
+        CALL swap_?
+.endrepeat
+.endsub
+
+; ---------------------------------------------------------------- text
+; Prints the zero-terminated text at src to dst; both advance.
+.sub print
+@next:  LOAD src, char
+        JEQ char, @done
+        CALL draw_char
+        ADD #1, src
+        JMP @next
+@done:
+.endsub
+
+.sub draw_hud
+        MOV #score+SHOWN, dst           ; no digits on the screen
+@forget: STORE #0, dst
+        ADD #1, dst
+        JLT dst, #score+2*SHOWN, @forget
+        MOV #text_scores, src
+        MOV #SCREEN+2*1, dst
+        CALL print
+        MOV #text_labels, src
+        MOV #SCREEN+TILE_ROW+2*1, dst
+        CALL print
+        CALL draw_score
+        CALL draw_lives
+        MOV level, char
+        JLE char, #8, @digit            ; after level 9 it always says 9
+        MOV #8, char
+@digit: ADD #'1', char
+        MOV #SCREEN+TILE_ROW+2*7, dst
+        CALL draw_char
+.endsub
+
+.sub draw_score
+        MOV #score, src
+        MOV #SCREEN+2*7, dst
+        CALL show_digits
+        MOV #top, src
+        MOV #SCREEN+2*25, dst
+        CALL show_digits
+.endsub
+
+; Draws the zero-terminated digits at src, but only those that differ from the ones on the screen.
+.sub show_digits
+@next:  LOAD src, char
+        JEQ char, @done
+        MOV src, probe
+        ADD #SHOWN, probe
+        LOAD probe, cell
+        JEQ char, cell, @same
+        STORE char, probe
+        CALL draw_char
+        JMP @on
+@same:  ADD #2, dst
+@on:    ADD #1, src
+        JMP @next
+@done:
+.endsub
+
+; Lives left after this one
+.sub draw_lives
+        MOV #'0', char
+        JLE lives, @show
+        ADD lives, char
+        SUB #1, char
+@show:  MOV #SCREEN+TILE_ROW+2*17, dst
+        CALL draw_char
+.endsub
+
+.sub clear_screen
+        CALL hide_actors
+        CLR row
+@row:   CALL clear_row
+        ADD #1, row
+        JLT row, #15, @row
+.endsub
+
+.sub clear_row
+        CLR column
+@next:  MOV #GFX_BLANK, picture
+        CALL draw_cell
+        ADD #1, column
+        JLT column, #16, @next
+.endsub
+
+.sub show_title
+        MOV #TITLE, state
+        CALL be_quiet
+        MOV #tune_title, music
+        CALL clear_screen
+        MOV #title_art, src
+        MOV #SCREEN+4*TILE_ROW, dst
+@row:   MOV #32, column
+@next:  LOAD src, probe
+        ADD #1, src
+        JLE probe, @skip
+        MOV #GFX_TITLE, picture
+        CALL draw_tile
+        SUB #2, dst
+@skip:  ADD #2, dst
+        SUB #1, column
+        JGT column, @next
+        ADD #TILE_ROW-LINE, dst
+        JLT dst, #SCREEN+11*TILE_ROW, @row
+.repeat 1, 2, 3, 4
+        MOV #text_help_?, src
+        MOV #SCREEN+(18+2*?)*TILE_ROW+2*2, dst
+        CALL print
+.endrepeat
+        MOV #text_one, src
+        MOV #SCREEN+12*TILE_ROW+2*8, dst
+        CALL print
+        MOV #text_two, src
+        MOV #SCREEN+14*TILE_ROW+2*8, dst
+        CALL print
+        CLR facing
+        MOV #3*256, gota_x
+        MOV #2048, gota_y
+        MOV #SPR_GOTA_WALK, sprite
+        CALL draw_gota
+        MOV #2048, y
+        MOV #1, flip
+        MOV #10*256, x
+        MOV #SPR_c1_A, sprite
+        CALL place
+        CALL swap_c1
+        MOV #12*256, x
+        MOV #SPR_c2_A, sprite
+        CALL place
+        CALL swap_c2
+        MOV #14*256, x
+        MOV #SPR_c3_A, sprite
+        CALL place
+        CALL swap_c3
+.endsub
+
+.sub show_end
+        MOV #ENDED, state
+        CALL be_quiet
+        MOV #tune_over, music
+        CALL clear_screen
+        MOV #text_over, src
+        MOV #SCREEN+12*TILE_ROW+2*11, dst
+        CALL print
+        MOV #text_score, src
+        MOV #SCREEN+15*TILE_ROW+2*10, dst
+        CALL print
+        MOV #score, src                 ; the digits are followed by a zero
+        CALL print
+        MOV #text_start, src
+        MOV #SCREEN+23*TILE_ROW+2*10, dst
+        CALL print
+.endsub
+
+; ---------------------------------------------------------------- levels
+; There are three rooms, again and again. Each level has one more critter, up to 9, and from the
+; fourth on they all start angry.
+.sub begin_level
+        MOV #LOADING, state
+        CALL be_quiet
+        CALL hide_actors
+        CLR row
+        CALL clear_row
+        CLR bump_left
+        CLR slipping
+        CLR second
+        MOV #30000, other_gota_y        ; nobody
+        CLR turn
+        MOV #20, spawn_wait
+        MOV #-1, next_dir
+.repeat c1, c2, c3
+        MOV #GONE, ?_state
+        CLR ?_foot
+.endrepeat
+        MOV level, waiting
+        ADD #3, waiting
+        JLE waiting, #9, @enough
+        MOV #9, waiting
+@enough:
+        MOV #64, critter_speed
+        JLE level, #2, @calm
+        MOV #128, critter_speed
+@calm:  MOV level, probe
+@room:  JLT probe, #3, @found
+        SUB #3, probe
+        JMP @room
+@found: ADD #rooms, probe
+        LOAD probe, level_at
+        LOAD level_at, ledge_picture
+        MOV ledge_picture, pictures+LEDGE-SOAP
+        MOV ledge_picture, hit_picture
+        ADD #GFX_HIT_1-GFX_LEDGE_1, hit_picture
+        ADD #1, level_at
+        MOV #1, load_row_n
+        MOV #grid, cell_at
+@clear: STORE #EMPTY, cell_at
+        ADD #1, cell_at
+        JLT cell_at, #grid+GRID_SIZE, @clear
+        MOV #grid+STRIDE+1, cell_at
+.endsub
+
+; Unpacks and draws one row, over what was there. After the last one, starts the game.
+.sub load_row
+        CLR column
+        MOV load_row_n, row
+@next:  LOAD level_at, cell
+        ADD #1, level_at
+        STORE cell, cell_at
+        ADD #1, cell_at
+        MOV #pictures-SOAP, probe
+        ADD cell, probe
+        LOAD probe, picture
+        CALL draw_cell
+        ADD #1, column
+        JLT column, #16, @next
+        MOV cell_at, probe              ; repeat column 0 on the far right
+        SUB #16, probe
+        LOAD probe, cell
+        STORE cell, cell_at
+        ADD #15, probe                  ; and column 15 on the far left
+        LOAD probe, cell
+        SUB #16, probe
+        STORE cell, probe
+        ADD #2, cell_at
+        ADD #1, load_row_n
+        JLT load_row_n, #15, @done
+        MOV #GFX_DRAIN, picture
+        MOV #2, row
+        MOV #7, column
+        CALL draw_cell                  ; leaves picture on the next cell
+        ADD #1, column
+        CALL draw_cell
+        ADD #1, row
+        SUB #1, column
+        CALL draw_cell
+        ADD #1, column
+        CALL draw_cell
+        CALL draw_hud
+        JLE two, @one
+        CALL swap_players
+        CALL place_gota
+        CALL animate_gota
+        CALL swap_players
+@one:   CALL place_gota
+        CALL animate_gota
+        MOV #PLAY, state
+        CALL start_music
+@done:
+.endsub
+
+.sub place_gota
+        MOV #7*256+128, gota_x
+        JLE two, @here
+        MOV #6*256, gota_x
+        JLE second, @here
+        MOV #9*256, gota_x
+@here:
+        MOV #FLOOR_Y, gota_y
+        MOV #SAFE_TIME, safe
+        CLR speed_y
+        CLR moving
+        CLR facing
+        MOV #1, grounded
+.endsub
+
+.sub start_music
+        CLR effect_left
+        MOV #1, music_left
+        MOV #tune_drain, music
+.endsub
+
+.sub times_256
+        MOV #8, probe
+@next:  ADD units, units
+        SUB #1, probe
+        JGT probe, @next
+.endsub
+
+; Cell pictures, from SOAP up to DRAIN. Each room sets its ledge; the drain is drawn at the end
+pictures: .word GFX_SOAP, GFX_BLANK, 0, GFX_BLANK
+
+; ---------------------------------------------------------------- data that never changes
+.rom
+; Original tunes. The gap after each note tells repeated ones apart.
+SOUND: .word 0                          ; any 0 in the ROM
+silence: .word REST, 30000, silence, 0
+tune_drain:
+.repeat A3, E4, C4, E4, B4, E4, A4, REST
+        .word ?, 5, REST, 1
+.endrepeat
+.repeat D4, F4, A4, F4, E4, REST, C4, REST
+        .word ?, 5, REST, 1
+.endrepeat
+.repeat F4, C5, A4, C5, G4, D5, B4, REST
+        .word ?, 5, REST, 1
+.endrepeat
+.repeat E4, REST, B4, A4, E4, REST, REST, REST
+        .word ?, 5, REST, 1
+.endrepeat
+        .word tune_drain, 0
+tune_title:
+        .word E4, 7, REST, 1, B4, 7, REST, 1, A4, 3, REST, 1, F4, 11, REST, 1, D4, 5, REST, 1, A4, 5, REST, 1, E4, 16
+        .word silence, 0
+tune_hit:
+        .word A4, 3, F4, 3, D4, 3, REST, 2, F4, 3, D4, 3, A3, 10
+        .word silence, 0
+tune_clear:
+        .word D4, 3, A4, 3, F4, 3, D5, 3, REST, 2, B4, 3, E5, 14
+        .word silence, 0
+tune_over:
+        .word E5, 7, REST, 1, B4, 7, REST, 1, F4, 9, REST, 1, D4, 5, REST, 1, A3, 22
+        .word silence, 0
+sfx_jump:
+        .word -110*256, 1, -90*256, 1, -74*256, 1, -60*256, 1
+        .word 0, 0
+sfx_bump:
+        .word -200*256, 1, -240*256, 2
+        .word 0, 0
+sfx_tip:
+        .word -200*256, 1, -30*256, 1, -45*256, 1, -70*256, 1, -110*256, 2
+        .word 0, 0
+sfx_ring:
+        .word -24*256, 1, -28*256, 1, -24*256, 1, -28*256, 1, -24*256, 1, -28*256, 1
+        .word 0, 0
+sfx_off:
+        .word F5, 2, C5, 2, A5, 4
+        .word 0, 0
+sfx_soap:
+        .word A5, 3, E5, 3, C5, 3, A4, 3, E4, 6
+        .word 0, 0
+
+; The critters come out at row 4, columns 7 and 8, right below the drain
+rooms: .word room_1, room_2, room_3
+.legend '.' EMPTY
+.legend '#' LEDGE
+.legend 'H' DRAIN
+.legend 'm' SOAP
+room_1: .word GFX_LEDGE_1
+.cells "................"
+.cells ".......HH......."
+.cells ".......HH......."
+.cells "................"
+.cells "....########...."
+.cells "................"
+.cells ".m.............."
+.cells "######....######"
+.cells "................"
+.cells "................"
+.cells "...##########..."
+.cells "................"
+.cells "................"
+.cells "################"
+room_2: .word GFX_LEDGE_2
+.cells "................"
+.cells ".......HH......."
+.cells ".......HH......."
+.cells "...m............"
+.cells "..####.##.####.."
+.cells "................"
+.cells "................"
+.cells "###..######..###"
+.cells "................"
+.cells "................"
+.cells "######.##.######"
+.cells "................"
+.cells "................"
+.cells "################"
+room_3: .word GFX_LEDGE_3
+.cells "................"
+.cells ".......HH......."
+.cells ".......HH......."
+.cells "................"
+.cells "##..########..##"
+.cells "................"
+.cells ".......m........"
+.cells "..#####..#####.."
+.cells "................"
+.cells "................"
+.cells "####..####..####"
+.cells "................"
+.cells "................"
+.cells "################"
+
+.legend '.' 0
+.legend '#' 1
+title_art:
+.cells "...####.#....#..#..####.##......"
+.cells "..#.....#....#..#.#.....##......"
+.cells "..#.....#....#..#.#.....##......"
+.cells "..#..##.#....#..#.#..##.##......"
+.cells "..#...#.#....#..#.#...#.##......"
+.cells "..#...#.#....#..#.#...#........."
+.cells "...####.####..##...####.##......"
+
+; ---------------------------------------------------------------- texts
+text_help_1: .text "HIT A LEDGE FROM BELOW TO TIP"
+text_help_2: .text "WHAT IS ON IT - THEN TOUCH IT"
+text_help_3: .text "SOAP MAKES ALL OF THEM SLIP"
+text_help_4: .text "A JUMP   B RUN"
+text_one:    .text "START  1 PLAYER"
+text_two:    .text "B      2 PLAYERS"
+text_start:  .text "PRESS START"
+text_scores: .text "SCORE             TOP"
+text_labels: .text "DRAIN     LIVES"
+text_paused: .text "PAUSED"
+text_blank:  .text "      "
+text_clear:  .text "ALL CLEAR!"
+text_over:   .text "GAME OVER"
+text_score:  .text "SCORE "
+
+.graphics "glug.txt"
+
+; ---------------------------------------------------------------- variables
+.ram
+state: .word 0
+level: .word 0
+lives: .word 0
+timer: .word 0
+; 0x8000 if the last frame seen had the highest bit, plus 1: no test then falls on 0 or 0x8000
+last_frame: .word 1
+pad: .word 0
+pad_low: .word 0
+frames: .word 0                         ; not yet used by a step
+music: .word 0
+music_left: .word 0
+music_note: .word 0
+effect: .word 0
+effect_left: .word 0
+note: .word 0
+score: .word '0', '0', '0', '0', '0', '0', 0
+top:   .word '0', '0', '0', '0', '0', '0', 0
+        .fill SHOWN, 0                  ; the same digits, as they are on the screen
+zeros: .word '0', '0', '0', '0', '0', '0'
+amount: .word 0
+a_hit: .word 0
+btn_a: .word 0
+start_hit: .word 0
+.repeat start, up, down, left, right, b
+btn_?: .word 0
+.endrepeat
+
+pace: .word 2                           ; frames per step
+walk: .word 0
+leap: .word 0
+gravity: .word 0
+max_fall: .word 0
+two: .word 0                            ; 1 with two players
+second: .word 0                         ; 1 while Boya is the one that moves
+loser: .word 0                          ; and who lost the last life
+minus_one: .word 0
+minus_other: .word 0
+.repeat gota_x, gota_y, speed_y, grounded, facing, moving, safe, btn_a
+other_?: .word 0
+.endrepeat
+gota_x: .word 0
+gota_y: .word 0
+speed_y: .word 0
+grounded: .word 0
+moving: .word 0
+facing: .word 0
+stride: .word 0
+stride_time: .word 0
+safe: .word 0
+blink: .word 0
+slipping: .word 0
+turn: .word 0
+waiting: .word 0
+spawn_wait: .word 0
+next_dir: .word 0
+next_x: .word 0
+coming: .word 0
+next_at: .word 0
+critter_speed: .word 0
+bump_left: .word 0
+bump_column: .word 0
+bump_row: .word 0
+bump_x: .word 0
+bump_y: .word 0
+ledge_picture: .word 0
+hit_picture: .word 0
+
+.repeat c1, c2, c3
+?_state: .word GONE
+?_x: .word 0
+?_y: .word 0
+?_at: .word 0
+?_part: .word 0
+?_dir: .word 0
+?_speed: .word 0
+?_time: .word 0
+?_foot: .word 0
+.endrepeat
+
+cx: .word 0
+cy: .word 0
+cell: .word 0
+cell_at: .word 0
+look_at: .word grid+STRIDE+1            ; the last cell that `look` found
+look_x: .word 0
+look_y: .word 256
+look_column: .word 0
+look_row: .word 1
+column: .word 0
+row: .word 0
+edge: .word 0
+wall: .word 0
+speed: .word 0
+probe: .word 0
+digit: .word 0
+src: .word 0
+dst: .word 0
+picture: .word 0
+sprite: .word 0
+x: .word 0
+y: .word 0
+flip: .word 0
+units: .word 0
+char: .word 0
+rows: .word 0
+box: .word 0
+gone: .word 0
+back: .word 0
+from: .word 0
+; Where each actor was last drawn, and with what picture
+.repeat gota, c1, c2, c3
+?_box: .word SCREEN, SPR_NOTHING
+; The two lists of each actor: what they point to, and whose turn it is
+?_turn: .word 0
+?_src_a: .word SPR_NOTHING
+?_src_b: .word SPR_NOTHING
+?_dst_a: .word SCREEN
+?_dst_b: .word SCREEN
+.endrepeat
+cell_dst: .word SCREEN                    ; where the pointers of the drawing loops are now
+cell_src: .word 0
+tile_dst: .word SCREEN
+tile_src: .word 0
+level_at: .word 0
+load_row_n: .word 0
+grid: .fill GRID_SIZE, 0

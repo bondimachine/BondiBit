@@ -1,0 +1,1867 @@
+; BEETLE TOWN - a top-view driving game for a computer with one instruction.
+; You drive a small round car and guard the fuel pump. Rival cars come in from the four corners, and
+; everybody fights with the horn. A honk flies 5 cells: it cracks a brick wall and then breaks it, stops
+; a rival, bounces once off a rock, and gets lost in the fog. After a bounce it can hit its own driver.
+; Every second rival that is stopped leaves a gift on the road, for the first player to drive over it.
+;
+; Positions are in 1/16 pixel: a 16x16 cell is 256 units. Cars go from cell to cell: ?_at is the cell of
+; the grid a car is in, or going to, and ?_part what is left to get there. c0 is player 1, and c1 and c2
+; are rivals. c3 is player 2, or one more rival. Players move in every step, and rivals take turns.
+; The drawing, text and sound routines are those of glug.sq and game.sq.
+
+.equ BUTTONS   0xFF00
+.equ bit_right 0x4000
+.equ bit_left  0x2000
+.equ bit_down  0x1000
+.equ bit_up    0x0800
+.equ bit_start 0x0400
+.equ bit_b     0x0200
+.equ bit_a     0x0100
+
+.equ SCREEN   0xC000
+.equ LINE     64
+.equ TILE_ROW 512
+.equ SHOWN    14                ; from each digit to its copy on the screen
+
+; Grid cells: cars only go through those that are not positive
+.equ PUMP   5
+.equ WATER  4                   ; honks fly over it
+.equ ROCK   3
+.equ CRACK  2
+.equ BRICK  1
+.equ EMPTY  0
+.equ FOG   -1
+.equ START_1 -2                 ; only in level data
+.equ START_2 -3
+
+.equ STRIDE 18
+.equ GRID_SIZE 306          ; 18 x 17: the 16 columns, with rocks all around
+.equ REACH 10               ; half cells that a honk flies
+.equ SAFE_TIME 60
+.equ SPAWN_TIME 50
+.equ LOUD 6                     ; more half cells, with the big horn
+.equ LOCK_TIME 300              ; steps that each gift lasts
+.equ RED_TIME 160
+.equ BUBBLE_TIME 220
+
+; Directions
+.equ RIGHT 1
+.equ LEFT  2
+.equ UP    3
+.equ DOWN  4
+
+; Notes: the ticks between two changes of the wave, minus 1, negated and in the high byte. There are
+; 62,799 ticks per second.
+.equ REST 0
+.equ A3  -142*256
+.equ C4  -119*256
+.equ D4  -106*256
+.equ E4  -94*256
+.equ F4  -89*256
+.equ G4  -79*256
+.equ A4  -70*256
+.equ B4  -63*256
+.equ C5  -59*256
+.equ Cs5 -56*256
+.equ D5  -52*256
+.equ Ds5 -49*256
+.equ E5  -47*256
+.equ F5  -44*256
+.equ G5  -39*256
+.equ A5  -35*256
+
+; Game states
+.equ TITLE   0
+.equ LOADING 1
+.equ PLAY    2
+.equ PAUSED  3
+.equ BURST   4
+.equ CLEARED 5
+.equ ENDED   6
+
+        CALL show_title
+
+; ---------------------------------------------------------------- main loop
+; One step of the game every `pace` frames, as in glug.sq
+next:   CALL count_frames
+        JGE frames, pace, step
+idle:   JMP next
+step:   SUB pace, frames
+        JLE frames, #2, @soon
+        MOV #2, frames
+@soon:  CALL read_buttons
+        CALL play_sound
+; the states are in order, and comparing that is shorter than looking for each one
+        JLE state, title
+        JLE state, #LOADING, loading
+        JLE state, #PLAY, play
+        JLE state, #PAUSED, paused
+        JLE state, #BURST, burst
+        JLE state, #CLEARED, cleared
+        JLE start_hit, next             ; the end
+        CALL show_title
+        JMP next
+title:  ADD #1, random                  ; the time on the title makes each game different
+        CLR two
+        JGT start_hit, begin
+        JLE btn_b, next
+        MOV #1, two
+begin:  CLR level
+        CLR loud
+        MOV #3, lives                   ; for both, and 2 more
+        ADD two, lives
+        ADD two, lives
+        MOV #zeros, src
+        MOV #score, dst
+        CALL copy_score
+        MOV #2, pace
+        MOV #32, walk
+        JLE two, @paced
+        MOV #3, pace                    ; fewer steps, so each one goes further
+        MOV #64, walk
+@paced: CALL begin_level
+        JMP next
+
+loading:
+        CALL load_row
+        JMP next
+
+play:   JGT start_hit, pause
+        CALL pick_wish
+        MOV wish, c0_wish
+        ADD fire, c0_fire               ; until its honk looks at it
+        JLE two, @alone
+        CALL read_second
+        CALL pick_wish
+        MOV wish, c3_wish
+        ADD fire, c3_fire
+@alone: CALL run_c0
+        CALL draw_c0
+        SUB #1, spawn_wait
+        MOV #1, probe                   ; the honks of the players go every second step
+        SUB beat, probe
+        MOV probe, beat
+        JLE beat, @quiet
+        CALL wave_c0
+@quiet:
+        CALL count_frames
+        JLE two, @turns
+        CALL play_sound                 ; to keep the tempo: this is every second step
+        CALL ride_c3
+        CALL draw_c3
+        JGT beat, @turns
+        CALL wave_c3
+@turns: SUBLEQ #1, red, @green
+        JMP @lock
+@green: CLR red
+@lock:  CALL show_lock
+        ADD #1, turn
+        JLE turn, #2, @turn
+        JGT two, @again
+        JLE turn, #3, @turn
+@again: MOV #1, turn
+@turn:  JLE turn, #1, @one
+        JLE turn, #2, @two
+        CALL run_c3
+        CALL draw_c3
+        CALL wave_c3
+        JMP @end
+@one:   CALL run_c1
+        CALL draw_c1
+        CALL wave_c1
+        JMP @end
+@two:   CALL run_c2
+        CALL draw_c2
+        CALL wave_c2
+@end:   CALL count_frames
+        JNE state, #PLAY, next
+        CALL check_clear
+        JMP next
+
+pause:  MOV #PAUSED, state
+        SUBLEQ #REST, SOUND
+        MOV #text_paused, src
+        MOV #SCREEN+TILE_ROW+2*25, dst
+        CALL print
+        JMP next
+
+paused: SUBLEQ #REST, SOUND
+        JLE start_hit, next
+        MOV #PLAY, state
+        SUBLEQ music_note, SOUND
+        MOV #text_blank, src
+        MOV #SCREEN+TILE_ROW+2*25, dst
+        CALL print
+        JMP next
+
+burst:  SUB #1, timer
+        JGT timer, next
+        CALL show_end
+        JMP next
+
+cleared:
+        SUB #1, timer
+        JGT timer, next
+        ADD #1, level
+        CALL begin_level
+        JMP next
+
+; pad is negative in a new frame, and always has the 1 of last_frame
+.sub count_frames
+        MOV BUTTONS, pad
+        ADD last_frame, pad
+        JLE pad, @new
+        RET
+@new:   ADD #0x8000, last_frame
+        ADD #0x8000, pad
+        ADD #1, frames
+.endsub
+
+; ---------------------------------------------------------------- sound
+; Writing to the ROM loads the note. Tunes are pairs of a note and its steps; after the last one,
+; a pair with 0 steps says where to go on. The music keeps its place under the effects, which
+; just end. To start one, aim `music` or `effect` at it and leave 1 step of the one before.
+.sub play_sound
+        SUBLEQ #1, music_left, @music
+@effect: JLE effect_left, @done
+        SUB #1, effect_left
+        JGT effect_left, @done
+        LOAD effect, note
+        ADD #1, effect
+        LOAD effect, effect_left
+        ADD #1, effect
+        JLE effect_left, @back
+        SUBLEQ note, SOUND
+        RET
+@back:  SUBLEQ music_note, SOUND
+@done:  RET
+@again: MOV music_note, music
+@music: LOAD music, music_note
+        ADD #1, music
+        LOAD music, music_left
+        ADD #1, music
+        JLE music_left, @again
+        JGT effect_left, @effect
+        SUBLEQ music_note, SOUND
+.endsub
+
+.sub be_quiet
+        SUBLEQ #REST, SOUND
+        CLR effect_left
+        MOV #silence, music
+        MOV #1, music_left
+.endsub
+
+; ---------------------------------------------------------------- input
+; In: pad. Out: btn_* = 1 while the button is down, and *_hit = 1 only on the step it goes down.
+.sub read_buttons
+        NEG btn_a, a_hit
+        NEG btn_start, start_hit
+.repeat right, left, down, up, start, b, a
+        CLR btn_?
+        SUBLEQ #bit_?, pad, @not_?
+        ADD #1, btn_?
+        JMP @done_?
+@not_?: ADD #bit_?, pad
+@done_?:
+.endrepeat
+        ADD btn_a, a_hit
+        ADD btn_start, start_hit
+        MOV pad, pad_low
+.endsub
+
+; The same for player 2, whose buttons are in the low byte. pad_low is that byte plus 1. No START
+.sub read_second
+        NEG btn_a, a_hit
+        CLR btn_right
+        CLR btn_left
+        CLR btn_b
+        CLR btn_a
+        SUBLEQ #0x80, pad_low, @odd     ; the frame
+        JMP @even
+@odd:   ADD #0x80, pad_low
+@even:
+.repeat right, left, down, up, start, b, a
+        SUBLEQ #bit_?/256, pad_low, @not_?
+        ADD #1, btn_?
+        JMP @done_?
+@not_?: ADD #bit_?/256, pad_low
+@done_?:
+.endrepeat
+        ADD btn_a, a_hit
+.endsub
+
+; ---------------------------------------------------------------- pictures
+; Draws the 16x16 picture `picture` at column, row, over whatever was there. No actor may be there:
+; swap_cell is for that.
+.sub draw_cell
+        CALL find_cell
+; Pointers live inside the instructions that use them. To aim them, move them all by the
+; distance from where the last drawing left them.
+        MOV cell_dst, back
+        SUB dst, back
+        MOV cell_src, from
+        SUB picture, from
+        MOV dst, cell_dst
+        ADD #16*LINE, cell_dst
+        ADD #64, picture
+        MOV picture, cell_src
+.repeat 0, 1, 2, 3
+        SUB back, @zero?
+        SUB back, @zero?+1
+        SUB back, @copy?+1
+        SUB from, @copy?
+.endrepeat
+        MOV #16, rows
+@row:
+.repeat 0, 1, 2, 3
+@zero?: SUBLEQ SCREEN+?, SCREEN+?
+@copy?: SUBLEQ ?, SCREEN+?                ; pictures are stored negated
+        ADD #LINE, @zero?
+        ADD #LINE, @zero?+1
+        ADD #LINE, @copy?+1
+        ADD #4, @copy?
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Changes the 16x16 picture `gone`, at dst, for `picture`, even behind an actor.
+.sub swap_cell
+        CALL count_frames
+        ADD #ERASERS-GLYPHS, gone
+.repeat 0, 1, 2, 3
+        MOV gone, @erase?
+        ADD #?, @erase?
+        MOV picture, @draw?
+        ADD #?, @draw?
+        MOV dst, @erase?+1
+        ADD #?, @erase?+1
+        MOV @erase?+1, @draw?+1
+.endrepeat
+        MOV #16, rows
+@row:
+.repeat 0, 1, 2, 3
+@erase?: SUBLEQ 0, 0
+@draw?: SUBLEQ 0, 0
+        ADD #4, @erase?
+        ADD #4, @draw?
+        ADD #LINE, @erase?+1
+        ADD #LINE, @draw?+1
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Draws the 8x8 picture `picture` at dst, which moves on to the next tile.
+.sub draw_tile
+        MOV tile_dst, back
+        SUB dst, back
+        MOV tile_src, from
+        SUB picture, from
+        MOV dst, tile_dst
+        ADD #8*LINE, tile_dst
+        MOV picture, tile_src
+        ADD #16, tile_src
+        ADD #2, dst
+.repeat 0, 1
+        SUB back, @zero?
+        SUB back, @zero?+1
+        SUB back, @copy?+1
+        SUB from, @copy?
+.endrepeat
+        MOV #8, rows
+@row:
+.repeat 0, 1
+@zero?: SUBLEQ SCREEN+?, SCREEN+?
+@copy?: SUBLEQ ?, SCREEN+?
+        ADD #LINE, @zero?
+        ADD #LINE, @zero?+1
+        ADD #LINE, @copy?+1
+        ADD #2, @copy?
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+; Draws the letter `char` at dst, which moves on.
+.sub draw_char
+        MOV char, picture
+        SUB #' ', picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD picture, picture
+        ADD #GLYPHS, picture
+        CALL draw_tile
+.endsub
+
+; dst = where the cell at column, row is on the screen
+.sub find_cell
+        MOV row, units
+        CALL times_256
+        ADD column, units
+        ADD units, units
+        ADD units, units
+        MOV units, dst
+        ADD #SCREEN, dst
+.endsub
+
+; ---------------------------------------------------------------- cars
+; The direction and the horn that the buttons ask for
+.sub pick_wish
+        MOV btn_a, fire
+        CLR wish
+        JLE btn_right, @not_right
+        MOV #RIGHT, wish
+@not_right:
+        JLE btn_left, @not_left
+        MOV #LEFT, wish
+@not_left:
+        JLE btn_up, @not_up
+        MOV #UP, wish
+@not_up:
+        JLE btn_down, @done
+        MOV #DOWN, wish
+@done:
+.endsub
+
+.sub roll_dice                          ; random = 5 * random + 12347
+        MOV random, probe
+        ADD random, random
+        ADD random, random
+        ADD probe, random
+        ADD #12347, random
+.endsub
+
+; Where a rival at x, y, going to `wish`, wants to go: on, towards the pump, or anywhere
+.sub think
+        CALL roll_dice
+        JGT random, #7000, @done
+        JLE random, #-9000, @anywhere
+        JLE random, #-1000, @upright
+@across: JEQ x, pump_x, @upright
+        MOV #RIGHT, wish
+        JLT x, pump_x, @done
+        MOV #LEFT, wish
+        RET
+@upright: MOV #DOWN, wish
+        JLT y, pump_y, @done
+        MOV #UP, wish
+        JNE y, pump_y, @done
+        MOV #RIGHT, wish
+        JLT x, pump_x, @done
+        MOV #LEFT, wish
+        RET
+@anywhere:
+        MOV #RIGHT, wish
+        JLE random, #-27000, @done
+        MOV #LEFT, wish
+        JLE random, #-21000, @done
+        MOV #UP, wish
+        JLE random, #-15000, @done
+        MOV #DOWN, wish
+@done:
+.endsub
+
+; For the direction `wish`: the way of the next cell, and go = 1 if the one from `at` is free
+.sub steer
+        CLR vx
+        CLR vy
+        JLE wish, #RIGHT, @right
+        JLE wish, #LEFT, @left
+        JLE wish, #UP, @up
+        MOV speed, vy
+        MOV #STRIDE, way
+        JMP @look
+@right: MOV speed, vx
+        MOV #1, way
+        JMP @look
+@left:  NEG speed, vx
+        MOV #-1, way
+        JMP @look
+@up:    NEG speed, vy
+        MOV #-STRIDE, way
+@look:  MOV at, probe
+        ADD way, probe
+        LOAD probe, cell
+        CLR go
+        JGT cell, @done
+        MOV #1, go
+@done:
+.endsub
+
+; coming = 1 if it is time for another rival. They take turns to come from each corner
+.sub come_in
+        CLR coming
+        JLE waiting, @done
+        JGT spawn_wait, @done
+        MOV #1, coming
+        SUB #1, waiting
+        MOV #SPAWN_TIME, spawn_wait
+        LOAD corner, x
+        ADD #1, corner
+        LOAD corner, y
+        ADD #1, corner
+        LOAD corner, at
+        ADD #1, corner
+        JLT corner, #corners+12, @kind
+        MOV #corners, corner
+@kind:  MOV #SPR_RIVAL, sprite
+        MOV #1, hits
+        ADD #1, tough                   ; from the second level on, every third one takes 2 honks
+        JLE tough, #2, @count
+        CLR tough
+        JLE level, @count
+        MOV #SPR_TOUGH, sprite
+        MOV #2, hits
+@count: CALL draw_left
+@done:
+.endsub
+
+; touched = 1 if a rival is over x, y
+.sub touch_rivals
+        CLR touched
+.repeat c1, c2, c3
+        JLE ?_state, @no_?
+        JGT ?_human, @no_?
+        MOV ?_x, vx
+        MOV ?_y, vy
+        CALL is_near
+        JLE near, @no_?
+        MOV #1, touched
+        MOV #1, ?_struck
+@no_?:
+.endrepeat
+.endsub
+
+; near = 1 if x, y and vx, vy are less than 11 pixels away from each other, both across and down
+.sub is_near
+        CLR near
+.repeat x, y
+        SUB ?, v?
+        JGE v?, #176, @done
+        JLE v?, #-176, @done
+.endrepeat
+        MOV #1, near
+@done:
+.endsub
+
+.sub lose_life
+        SUB #1, lives
+        CLR loud
+        MOV #sfx_crash, effect
+        MOV #1, effect_left
+        CALL draw_lives
+        JGT lives, @done
+        MOV #text_over, message
+        CALL end_game
+@done:
+.endsub
+
+; ---------------------------------------------------------------- gifts
+; There is one at a time, at gift_x, gift_y, or none if gift_x is negative. `gift` is its picture, and
+; that also says what it does. They come in the order of the pictures.
+
+; Changes the picture `gone` of the cell at x, y for `shown`
+.sub swap_at
+        CALL place
+        MOV box, dst
+        MOV shown, picture
+        CALL swap_cell
+.endsub
+
+; A rival stopped at x, y: every second one leaves a gift, in the nearest cell. That one is always
+; free, as cars go straight from a free cell to another.
+.sub drop_gift
+        JGE gift_x, #0, @done
+        SUB #1, luck
+        JGT luck, @done
+        MOV #2, luck
+.repeat x, y
+        MOV ?, probe
+        CLR ?
+@next_?: JLT probe, #128, @near_?
+        SUB #256, probe
+        ADD #256, ?
+        JMP @next_?
+@near_?:
+.endrepeat
+        MOV x, gift_x
+        MOV y, gift_y
+        ADD #GFX_PADLOCK-GFX_BIG_HORN, gift
+        JLE gift, #GFX_HOOK, @known
+        MOV #GFX_BIG_HORN, gift
+@known: MOV #GFX_BLANK, gone
+        MOV gift, shown
+        CALL swap_at
+@done:
+.endsub
+
+; For the player at x, y. Cars stop for a step in the middle of each cell
+.sub take_gift
+        JNE x, gift_x, @done
+        JNE y, gift_y, @done
+        MOV #-1, gift_x
+        MOV gift, gone
+        MOV #GFX_BLANK, shown
+        CALL swap_at
+        MOV #sfx_gift, effect
+        MOV #1, effect_left
+        JLE gift, #GFX_BIG_HORN, @horn
+        JLE gift, #GFX_PADLOCK, @lock
+        JLE gift, #GFX_RED_LIGHT, @red
+        JLE gift, #GFX_BUBBLE, @bubble
+        JLE gift, #GFX_WHEEL, @wheel
+.repeat c1, c2                          ; the hook takes away all the rivals
+        MOV #1, ?_hits
+        MOV #1, ?_struck
+.endrepeat
+        JGT two, @done
+        MOV #1, c3_hits
+        MOV #1, c3_struck
+        RET
+@horn:  MOV #LOUD, loud
+        RET
+@lock:  MOV #LOCK_TIME, locked
+        RET
+@red:   MOV #RED_TIME, red
+        RET
+@bubble: MOV #BUBBLE_TIME, shield
+        RET
+@wheel: JGT lives, #9, @done
+        ADD #1, lives
+        CALL draw_lives
+@done:
+.endsub
+
+; The pump looks different while it is locked
+.sub show_lock
+        MOV #GFX_LOCKED, shown
+        SUBLEQ #1, locked, @open
+        JMP @look
+@open:  CLR locked
+        MOV #GFX_PUMP, shown
+@look:  JEQ shown, pump_shown, @done
+        MOV pump_shown, gone
+        MOV shown, pump_shown
+        MOV pump_x, x
+        MOV pump_y, y
+        CALL swap_at
+@done:
+.endsub
+
+.sub end_game
+        MOV #BURST, state
+        MOV #50, timer
+        CALL be_quiet
+        MOV #tune_lost, music
+.endsub
+
+.sub win_points
+        MOV #sfx_stop, effect
+        MOV #1, effect_left
+        MOV #score+3, digit
+        MOV #2, amount
+        CALL add_score
+.endsub
+
+; c0 is always a player
+.repeat c0
+.sub run_?
+        MOV ?_x, x
+        MOV ?_y, y
+        CALL take_gift
+        ADD shield, ?_safe
+        CLR shield
+        JLE ?_safe, @open
+        SUB #1, ?_safe
+        CLR ?_struck
+        JMP @drive
+@open:  CALL touch_rivals
+        ADD touched, ?_struck
+        JLE ?_struck, @drive
+        CALL lose_life
+        CALL start_?
+        RET
+@drive: JGT ?_part, @roll
+        MOV ?_wish, wish
+        MOV ?_at, at
+        MOV ?_speed, speed
+        JLE wish, @done
+        MOV wish, ?_dir
+        CALL steer
+        JLE go, @done
+        MOV vx, ?_vx
+        MOV vy, ?_vy
+        ADD way, ?_at
+        MOV #256, ?_part
+@roll:  ADD ?_vx, ?_x
+        ADD ?_vy, ?_y
+        SUB ?_speed, ?_part
+@done:  RET
+.endsub
+.endrepeat
+
+; c1 and c2 are always rivals, and c3 is one if there is no player 2
+.repeat c1, c2, c3
+.sub run_?
+        JLE ?_state, @gone
+        MOV ?_x, x
+        MOV ?_y, y
+        JLE ?_struck, @drive
+        CLR ?_struck
+        SUB #1, ?_hits
+        CALL win_points
+        JGT ?_hits, @drive
+        CLR ?_state
+        CALL drop_gift
+        RET
+@drive: JGT red, @done
+        JGT ?_part, @roll
+        MOV ?_wish, wish
+        MOV ?_at, at
+        CALL think
+        MOV wish, ?_wish
+        MOV #64, speed
+        MOV wish, ?_dir
+        CALL steer
+        JLE go, @done
+        MOV vx, ?_vx
+        MOV vy, ?_vy
+        ADD way, ?_at
+        MOV #256, ?_part
+@roll:  ADD ?_vx, ?_x
+        ADD ?_vy, ?_y
+        SUB #64, ?_part
+@done:  RET
+@gone:  CALL come_in
+        JLE coming, @done
+        MOV x, ?_x
+        MOV y, ?_y
+        MOV at, ?_at
+        MOV sprite, ?_look
+        MOV hits, ?_hits
+        CLR ?_struck
+        CLR ?_part
+        MOV #25, ?_reload
+        MOV #1, ?_state
+.endsub
+.endrepeat
+
+.repeat c3
+.sub ride_?
+        MOV ?_x, x
+        MOV ?_y, y
+        CALL take_gift
+        ADD shield, ?_safe
+        CLR shield
+        JLE ?_safe, @open
+        SUB #1, ?_safe
+        CLR ?_struck
+        JMP @drive
+@open:  CALL touch_rivals
+        ADD touched, ?_struck
+        JLE ?_struck, @drive
+        CALL lose_life
+        CALL start_?
+        RET
+@drive: JGT ?_part, @roll
+        MOV ?_wish, wish
+        MOV ?_at, at
+        MOV ?_speed, speed
+        JLE wish, @done
+        MOV wish, ?_dir
+        CALL steer
+        JLE go, @done
+        MOV vx, ?_vx
+        MOV vy, ?_vy
+        ADD way, ?_at
+        MOV #256, ?_part
+@roll:  ADD ?_vx, ?_x
+        ADD ?_vy, ?_y
+        SUB ?_speed, ?_part
+@done:  RET
+.endsub
+.endrepeat
+
+.repeat c0, c1, c2, c3
+.sub draw_?
+        MOV #SCREEN, box
+        MOV #SPR_NOTHING, picture
+        JLE ?_state, @draw
+        JLE ?_safe, @seen               ; blinks after losing a life
+        ADD #1, blink
+        JLE blink, #2, @seen
+        CLR blink
+        JMP @draw
+@seen:  MOV ?_x, x
+        MOV ?_y, y
+        MOV ?_look, sprite
+        MOV ?_dir, wish
+        CALL face
+        CALL place
+@draw:  CALL swap_?
+.endsub
+.endrepeat
+
+; Players start again where the level says
+.repeat c0, c3
+.sub start_?
+        MOV ?_home_x, ?_x
+        MOV ?_home_y, ?_y
+        MOV ?_home_at, ?_at
+        MOV walk, ?_speed
+        CLR ?_part
+        CLR ?_struck
+        MOV #UP, ?_dir
+        MOV #SAFE_TIME, ?_safe
+        MOV #1, ?_human
+        MOV #1, ?_state
+.endsub
+.endrepeat
+
+; The pictures of a car are to the right, which mirrored is to the left, up and down
+.sub face
+        CLR flip
+        JLE wish, #RIGHT, @done
+        JGT wish, #LEFT, @upright
+        MOV #1, flip
+        RET
+@upright:
+        ADD #256, sprite
+        JLE wish, #UP, @done
+        ADD #256, sprite
+@done:
+.endsub
+
+; ---------------------------------------------------------------- honks
+; Each car has one honk at a time, in ?w_*. To move it, it goes to the variables honk_* and back.
+; The one of c0 has no part for rivals
+.repeat c0
+.sub wave_?
+        MOV ?_human, honk_side
+        JGT ?w_life, @fly
+        JLE ?_fire, @done
+@honk:  MOV ?_x, x
+        MOV ?_y, y
+        MOV ?_dir, honk_dir
+        MOV ?_part, units
+        CALL aim
+        MOV ?_at, honk_at
+        JMP @on
+@fly:
+.repeat life, dir, x, y, at, half, box, echo
+        MOV ?w_??, honk_??
+.endrepeat
+@on:    CALL fly
+.repeat life, dir, x, y, at, half, box, echo
+        MOV honk_??, ?w_??
+.endrepeat
+        CLR ?_fire
+        MOV honk_box, box
+        JGT honk_life, @show
+        MOV #SCREEN, box
+        MOV #GFX_SILENT, picture
+@show:  CALL show_?
+@done:
+.endsub
+.endrepeat
+
+.repeat c1, c2, c3
+.sub wave_?
+        MOV ?_human, honk_side
+        JGT ?w_life, @fly
+        JLE ?_state, @done
+        JGT honk_side, @player
+        JGT red, @done
+        SUB #1, ?_reload
+        JGT ?_reload, @done
+        MOV #14, ?_reload
+        JMP @honk
+@player: JLE ?_fire, @done
+@honk:  MOV ?_x, x
+        MOV ?_y, y
+        MOV ?_dir, honk_dir
+        MOV ?_part, units
+        CALL aim
+        MOV ?_at, honk_at
+        JMP @on
+@fly:
+.repeat life, dir, x, y, at, half, box, echo
+        MOV ?w_??, honk_??
+.endrepeat
+@on:    CALL fly
+.repeat life, dir, x, y, at, half, box, echo
+        MOV honk_??, ?w_??
+.endrepeat
+        CLR ?_fire
+        MOV honk_box, box
+        JGT honk_life, @show
+        MOV #SCREEN, box
+        MOV #GFX_SILENT, picture
+@show:  CALL show_?
+@done:
+.endsub
+.endrepeat
+
+; A new honk from the car at x, y, that has `units` left to get to its cell: it starts there
+.sub aim
+        JLE honk_dir, #RIGHT, @right
+        JLE honk_dir, #LEFT, @left
+        JLE honk_dir, #UP, @up
+        ADD units, y
+        JMP @go
+@right: ADD units, x
+        JMP @go
+@left:  SUB units, x
+        JMP @go
+@up:    SUB units, y
+@go:    MOV x, honk_x
+        MOV y, honk_y
+        CALL place
+        MOV box, honk_box
+        ADD #1+4*LINE, honk_box         ; in the middle of the cell
+        MOV #REACH, honk_life
+        JLE honk_side, @soft
+        ADD loud, honk_life
+@soft:
+        CLR honk_half
+        CLR honk_echo
+        JGT effect_left, @done
+        MOV #sfx_honk, effect
+        MOV #1, effect_left
+@done:
+.endsub
+
+; For honk_dir: the way to the next cell, half a cell in units and in words, and the picture
+.sub honk_way
+        CLR vx
+        CLR vy
+        JLE honk_dir, #RIGHT, @right
+        JLE honk_dir, #LEFT, @left
+        JLE honk_dir, #UP, @up
+        MOV #128, vy
+        MOV #STRIDE, way
+        MOV #8*LINE, words
+        MOV #GFX_WAVE_D, picture
+        RET
+@right: MOV #128, vx
+        MOV #1, way
+        MOV #2, words
+        MOV #GFX_WAVE_R, picture
+        RET
+@left:  MOV #-128, vx
+        MOV #-1, way
+        MOV #-2, words
+        MOV #GFX_WAVE_L, picture
+        RET
+@up:    MOV #-128, vy
+        MOV #-STRIDE, way
+        MOV #-8*LINE, words
+        MOV #GFX_WAVE_U, picture
+.endsub
+
+; Moves a honk half a cell. Before going into a cell, it looks at what is there.
+.sub fly
+        CALL honk_way
+        JGT honk_half, @second
+        MOV honk_at, look_at
+        ADD way, look_at
+        LOAD look_at, cell
+        JLT cell, @lost                 ; the fog
+        JEQ cell, @pass
+        JLE cell, #CRACK, @wall
+        JLE cell, #ROCK, @echo
+        JLE cell, #WATER, @pass
+        JGT honk_side, @lost            ; players cannot break their own pump
+        JGT locked, @lost
+        MOV #GFX_PUMP, gone
+        MOV #GFX_BURST, picture
+        CALL change_cell
+        MOV #text_gas, message
+        CALL end_game
+@lost:  CLR honk_life
+        RET
+@echo:  JGT honk_echo, @lost
+        MOV #1, honk_echo
+        MOV honk_dir, probe             ; 1 and 2, and 3 and 4, are opposite
+        MOV #LEFT, honk_dir
+        JLE probe, #RIGHT, @back
+        MOV #RIGHT, honk_dir
+        JLE probe, #LEFT, @back
+        MOV #DOWN, honk_dir
+        JLE probe, #UP, @back
+        MOV #UP, honk_dir
+@back:  CALL honk_way
+        JMP @hit
+@wall:  JGT cell, #BRICK, @break
+        MOV wall_picture, gone
+        JLE honk_side, @crack
+        JGT loud, @blank                ; the big horn breaks it at once
+@crack: MOV crack_picture, picture
+        STORE #CRACK, look_at
+        JMP @change
+@break: MOV crack_picture, gone
+@blank: MOV #GFX_BLANK, picture
+        STORE #EMPTY, look_at
+@change: CALL change_cell
+        CLR honk_life
+        RET
+@pass:  ADD way, honk_at
+        MOV #1, honk_half
+        JMP @move
+@second: CLR honk_half
+@move:  ADD vx, honk_x
+        ADD vy, honk_y
+        ADD words, honk_box
+        SUBLEQ #1, honk_life, @lost
+; players stop rivals, and the other way around. An echo of a player also hits players
+@hit:   MOV honk_x, x
+        MOV honk_y, y
+.repeat c0, c1, c2, c3
+        JLE ?_state, @no_?
+        MOV ?_x, vx
+        MOV ?_y, vy
+        CALL is_near
+        JLE near, @no_?
+        JGT ?_human, @human_?
+        JGT honk_side, @yes_?
+        JMP @no_?
+@human_?: JLE honk_side, @yes_?
+        JLE honk_echo, @no_?
+@yes_?: MOV #1, ?_struck
+        CLR honk_life
+        RET
+@no_?:
+.endrepeat
+.endsub
+
+; Changes the picture of the cell the honk was going to
+.sub change_cell
+        MOV honk_box, dst
+        SUB #1+4*LINE, dst
+        ADD words, dst
+        ADD words, dst
+        CALL swap_cell
+        MOV #sfx_wall, effect
+        MOV #1, effect_left
+.endsub
+
+.sub check_clear
+        JGT waiting, @done
+.repeat c1, c2, c3
+        JLE ?_state, @gone_?
+        JLE ?_human, @done
+@gone_?:
+.endrepeat
+        MOV #CLEARED, state
+        MOV #60, timer
+        CALL be_quiet
+        MOV #tune_clear, music
+        MOV #text_clear, src
+        MOV #SCREEN+TILE_ROW+2*24, dst
+        CALL print
+@done:
+.endsub
+
+; ---------------------------------------------------------------- score
+; Adds `amount` (0 to 9) to the score digit at `digit`, carrying to the left.
+.sub add_score
+@next:  LOAD digit, probe
+        ADD amount, probe
+        STORE probe, digit
+        JLE probe, #'9', @added
+        SUB #10, probe
+        STORE probe, digit
+        MOV #1, amount
+        SUB #1, digit
+        JGE digit, #score, @next
+@added:
+; a new best score?
+        MOV #score, src
+        MOV #top, dst
+@compare:
+        LOAD src, probe
+        LOAD dst, cell
+        JGT probe, cell, @best
+        JLT probe, cell, @show
+        ADD #1, src
+        ADD #1, dst
+        JLT src, #score+6, @compare
+        JMP @show
+@best:  MOV #score, src
+        MOV #top, dst
+        CALL copy_score
+@show:  CALL draw_score
+.endsub
+
+; Copies six digits from src to dst.
+.sub copy_score
+        MOV #6, units
+@next:  LOAD src, probe
+        STORE probe, dst
+        ADD #1, src
+        ADD #1, dst
+        SUB #1, units
+        JGT units, @next
+.endsub
+
+; ---------------------------------------------------------------- sprites
+; Finds `box`, the word of the screen for x, y, and `picture`, the version of `sprite` to draw there.
+; Drawing is subtracting the picture from the screen, so adding it again leaves what was behind,
+; whatever it was and in any order. An actor over the scenery shows the sum of both colors: the fog is
+; the only thing they drive over. A word is 64 units wide, and x can be a bit below 0.
+.sub place
+        CALL count_frames               ; before each drawing, so no frame is missed
+        MOV x, units
+        ADD #161, units                 ; one more than needed, as SUBLEQ also jumps with 0
+        MOV #SCREEN-2, box
+.repeat 4096, 2048, 1024, 512, 256, 128, 64
+        SUBLEQ #?, units, @under_?
+        ADD #?/64, box
+        JMP @next_?
+@under_?: ADD #?, units
+@next_?:
+.endrepeat
+        MOV sprite, picture
+        JLE units, #32, @even
+        ADD #64, picture                ; 2 pixels to the right
+@even:  JLE flip, @line
+        ADD #128, picture
+@line:  MOV y, units                    ; a line, 16 units, is 64 words
+        ADD units, units
+        ADD units, units
+        ADD units, box
+.endsub
+
+; Takes an actor away and draws `picture`, of 4 words by 16 lines, at `box`. Both are lists with an
+; instruction for each word, done in pairs, so the actor is never missing from the screen.
+; The lists take turns. What one drew last is what it must erase now, so it only moves on to the
+; erasers. The other one moves to the new picture and place.
+; The cars have two empty lines at the top, and one below
+.equ WORDS_c 8..59
+.repeat c0, c3
+.sub swap_?
+        JNE box, ?_box, @go
+        JNE picture, ?_box+1, @go
+        RET
+@go:    MOV box, ?_box
+        MOV picture, ?_box+1
+        JGT ?_turn, @odd
+        MOV #1, ?_turn
+        MOV ?_src_b, from
+        SUB picture, from
+        MOV ?_dst_b, back
+        SUB box, back
+        MOV picture, ?_src_b
+        MOV box, ?_dst_b
+        ADD #ERASERS-GLYPHS, ?_src_a
+.repeat WORDS_c
+        ADD #ERASERS-GLYPHS, @a??
+        SUB from, @b??
+        SUB back, @b??+1
+.endrepeat
+        JMP @draw
+@odd:   CLR ?_turn
+        MOV ?_src_a, from
+        SUB picture, from
+        MOV ?_dst_a, back
+        SUB box, back
+        MOV picture, ?_src_a
+        MOV box, ?_dst_a
+        ADD #ERASERS-GLYPHS, ?_src_b
+.repeat WORDS_c
+        ADD #ERASERS-GLYPHS, @b??
+        SUB from, @a??
+        SUB back, @a??+1
+.endrepeat
+@draw:
+.repeat WORDS_c
+@a??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+@b??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+.endrepeat
+.endsub
+.endrepeat
+
+; The same for rivals: slower, but with one routine for all. `slot` points to where the actor was last
+; drawn, and with what picture. The pointers stay where the last drawing left them
+.sub swap_box
+        LOAD slot, old_box
+        STORE box, slot
+        ADD #1, slot
+        LOAD slot, gone
+        STORE picture, slot
+        JNE box, old_box, @go
+        JNE picture, gone, @go
+        RET
+@go:    ADD #ERASERS-GLYPHS+8, gone
+        ADD #8, picture
+        ADD #128, old_box
+        ADD #128, box
+        MOV @erase0, from
+        SUB gone, from
+        MOV @erase0+1, back
+        SUB old_box, back
+.repeat 0, 1, 2, 3
+        SUB from, @erase?
+        SUB back, @erase?+1
+.endrepeat
+        MOV @draw0, from
+        SUB picture, from
+        MOV @draw0+1, back
+        SUB box, back
+.repeat 0, 1, 2, 3
+        SUB from, @draw?
+        SUB back, @draw?+1
+.endrepeat
+        MOV #13, rows
+@row:
+.repeat 0, 1, 2, 3
+@erase?: SUBLEQ ?, SCREEN+?
+@draw?: SUBLEQ ?, SCREEN+?
+        ADD #4, @erase?
+        ADD #4, @draw?
+        ADD #LINE, @erase?+1
+        ADD #LINE, @draw?+1
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+.repeat c1, c2
+.sub swap_?
+        MOV #?_box, slot
+        CALL swap_box
+.endsub
+.endrepeat
+
+; And for the honks, of 2 words by 8 lines
+.sub swap_wave
+        LOAD slot, old_box
+        STORE box, slot
+        ADD #1, slot
+        LOAD slot, gone
+        STORE picture, slot
+        JNE box, old_box, @go
+        JNE picture, gone, @go
+        RET
+@go:    ADD #ERASERS-GLYPHS+0, gone
+        MOV @erase0, from
+        SUB gone, from
+        MOV @erase0+1, back
+        SUB old_box, back
+.repeat 0, 1
+        SUB from, @erase?
+        SUB back, @erase?+1
+.endrepeat
+        MOV @draw0, from
+        SUB picture, from
+        MOV @draw0+1, back
+        SUB box, back
+.repeat 0, 1
+        SUB from, @draw?
+        SUB back, @draw?+1
+.endrepeat
+        MOV #8, rows
+@row:
+.repeat 0, 1
+@erase?: SUBLEQ ?, SCREEN+?
+@draw?: SUBLEQ ?, SCREEN+?
+        ADD #2, @erase?
+        ADD #2, @draw?
+        ADD #LINE, @erase?+1
+        ADD #LINE, @draw?+1
+.endrepeat
+        SUBLEQ #1, rows, @done
+        JMP @row
+@done:
+.endsub
+
+.repeat c0, c1, c2, c3
+.sub show_?
+        MOV #?w_shown, slot
+        CALL swap_wave
+.endsub
+.endrepeat
+
+.sub hide_actors
+        MOV #SCREEN, box
+        MOV #SPR_NOTHING, picture
+.repeat c0, c1, c2, c3
+        CALL swap_?
+.endrepeat
+        MOV #GFX_SILENT, picture
+.repeat c0, c1, c2, c3
+        CALL show_?
+        CLR ?w_life
+        CLR ?_state
+        CLR ?_human
+        CLR ?_safe
+        CLR ?_struck
+.endrepeat
+.endsub
+
+; ---------------------------------------------------------------- text
+; Prints the zero-terminated text at src to dst; both advance.
+.sub print
+@next:  LOAD src, char
+        JEQ char, @done
+        CALL draw_char
+        ADD #1, src
+        JMP @next
+@done:
+.endsub
+
+.sub draw_hud
+        MOV #score+SHOWN, dst           ; no digits on the screen
+@forget: STORE #0, dst
+        ADD #1, dst
+        JLT dst, #score+2*SHOWN, @forget
+        MOV #text_scores, src
+        MOV #SCREEN+2*1, dst
+        CALL print
+        MOV #text_labels, src
+        MOV #SCREEN+TILE_ROW+2*1, dst
+        CALL print
+        CALL draw_score
+        CALL draw_lives
+        MOV level, char
+        JLE char, #8, @digit            ; after level 9 it always says 9
+        MOV #8, char
+@digit: ADD #'1', char
+        MOV #SCREEN+TILE_ROW+2*6, dst
+        CALL draw_char
+        CALL draw_left
+.endsub
+
+.sub draw_score
+        MOV #score, src
+        MOV #SCREEN+2*7, dst
+        CALL show_digits
+        MOV #top, src
+        MOV #SCREEN+2*25, dst
+        CALL show_digits
+.endsub
+
+; Draws the zero-terminated digits at src, but only those that differ from the ones on the screen.
+.sub show_digits
+@next:  LOAD src, char
+        JEQ char, @done
+        MOV src, probe
+        ADD #SHOWN, probe
+        LOAD probe, cell
+        JEQ char, cell, @same
+        STORE char, probe
+        CALL draw_char
+        JMP @on
+@same:  ADD #2, dst
+@on:    ADD #1, src
+        JMP @next
+@done:
+.endsub
+
+; Lives left after this one
+.sub draw_lives
+        MOV #'0', char
+        JLE lives, @show
+        ADD lives, char
+        SUB #1, char
+@show:  MOV #SCREEN+TILE_ROW+2*14, dst
+        CALL draw_char
+.endsub
+
+; Rivals that have not come yet, in two digits
+.sub draw_left
+        MOV #SCREEN+TILE_ROW+2*21, dst
+        MOV waiting, left
+        MOV #'0', char
+@tens:  JLE left, #9, @print
+        SUB #10, left
+        ADD #1, char
+        JMP @tens
+@print: CALL draw_char
+        MOV left, char
+        ADD #'0', char
+        CALL draw_char
+.endsub
+
+.sub clear_screen
+        CALL hide_actors
+        CLR row
+@row:   CALL clear_row
+        ADD #1, row
+        JLT row, #15, @row
+.endsub
+
+.sub clear_row
+        CLR column
+@next:  MOV #GFX_BLANK, picture
+        CALL draw_cell
+        ADD #1, column
+        JLT column, #16, @next
+.endsub
+
+.sub show_title
+        MOV #TITLE, state
+        CALL be_quiet
+        CALL clear_screen
+        MOV #title_art, src
+        MOV #SCREEN+TILE_ROW, dst
+@row:   MOV #32, column
+@next:  LOAD src, probe
+        ADD #1, src
+        JLE probe, @skip
+        MOV #GFX_TITLE, picture
+        CALL draw_tile
+        SUB #2, dst
+@skip:  ADD #2, dst
+        SUB #1, column
+        JGT column, @next
+        ADD #TILE_ROW-LINE, dst
+        JLT dst, #SCREEN+12*TILE_ROW, @row
+.repeat 1, 2, 3, 4
+        MOV #text_help_?, src
+        MOV #SCREEN+(18+2*?)*TILE_ROW+2*2, dst
+        CALL print
+.endrepeat
+        MOV #text_one, src
+        MOV #SCREEN+13*TILE_ROW+2*8, dst
+        CALL print
+        MOV #text_two, src
+        MOV #SCREEN+15*TILE_ROW+2*8, dst
+        CALL print
+        MOV #2176, y
+        MOV #2*256, x
+        MOV #SPR_CAR_1, sprite
+        CLR flip
+        CALL place
+        CALL swap_c0
+        MOV #4*256, x
+        MOV #SPR_CAR_2, sprite
+        CALL place
+        CALL swap_c3
+        MOV #1, flip
+        MOV #11*256, x
+        MOV #SPR_RIVAL, sprite
+        CALL place
+        CALL swap_c1
+        MOV #13*256, x
+        MOV #SPR_TOUGH, sprite
+        CALL place
+        CALL swap_c2
+.endsub
+
+.sub show_end
+        MOV #ENDED, state
+        CALL be_quiet
+        CALL clear_screen
+        MOV message, src
+        MOV #SCREEN+12*TILE_ROW+2*11, dst
+        CALL print
+        MOV #text_score, src
+        MOV #SCREEN+15*TILE_ROW+2*10, dst
+        CALL print
+        MOV #score, src                 ; the digits are followed by a zero
+        CALL print
+        MOV #text_start, src
+        MOV #SCREEN+23*TILE_ROW+2*10, dst
+        CALL print
+.endsub
+
+; ---------------------------------------------------------------- levels
+; There are 5 maps, again and again. Each level has 2 more rivals, from 6 up to 20.
+.sub begin_level
+        MOV #LOADING, state
+        CALL be_quiet
+        CALL hide_actors
+        CLR row
+        CALL clear_row
+        CLR turn
+        CLR tough
+        CLR red
+        CLR locked
+        CLR shield
+        MOV #-1, gift_x
+        MOV #GFX_PUMP, pump_shown
+        MOV #20, spawn_wait
+        MOV #corners, corner
+        MOV level, waiting
+        ADD level, waiting
+        ADD #6, waiting
+        JLE waiting, #20, @enough
+        MOV #20, waiting
+@enough:
+        MOV level, probe
+@map:   JLT probe, #5, @found
+        SUB #5, probe
+        JMP @map
+@found: ADD #maps, probe
+        LOAD probe, level_at
+        LOAD level_at, wall_picture
+        MOV wall_picture, pictures+BRICK-FOG
+        MOV wall_picture, crack_picture
+        ADD #GFX_CRACK_1-GFX_WALL_1, crack_picture
+        ADD #1, level_at
+        MOV #1, load_row_n
+        MOV #grid, cell_at
+@clear: STORE #ROCK, cell_at
+        ADD #1, cell_at
+        JLT cell_at, #grid+GRID_SIZE, @clear
+        MOV #grid+STRIDE+1, cell_at
+.endsub
+
+; Unpacks and draws one row, over what was there. After the last one, starts the game.
+.sub load_row
+        CLR column
+        CLR x
+        MOV load_row_n, row
+        MOV row, units
+        CALL times_256
+        MOV units, y
+@next:  LOAD level_at, cell
+        ADD #1, level_at
+        JGE cell, #FOG, @plain
+        JLT cell, #START_1, @second     ; where a player starts
+        MOV x, c0_home_x
+        MOV y, c0_home_y
+        MOV cell_at, c0_home_at
+        JMP @clear
+@second: MOV x, c3_home_x
+        MOV y, c3_home_y
+        MOV cell_at, c3_home_at
+@clear: CLR cell
+@plain: JNE cell, #PUMP, @store
+        MOV x, pump_x
+        MOV y, pump_y
+@store: STORE cell, cell_at
+        ADD #1, cell_at
+        MOV #pictures-FOG, probe
+        ADD cell, probe
+        LOAD probe, picture
+        CALL draw_cell
+        ADD #1, column
+        ADD #256, x
+        JLT column, #16, @next
+        ADD #2, cell_at                 ; over the rocks at the sides
+        ADD #1, load_row_n
+        JLT load_row_n, #15, @done
+        CALL draw_hud
+        MOV #SPR_CAR_1, c0_look
+        CALL start_c0
+        JLE two, @one
+        MOV #SPR_CAR_2, c3_look
+        CALL start_c3
+@one:   MOV #PLAY, state
+        CLR effect_left
+        MOV #1, music_left
+        MOV #tune_road, music
+@done:
+.endsub
+
+.sub times_256
+        MOV #8, probe
+@next:  ADD units, units
+        SUB #1, probe
+        JGT probe, @next
+.endsub
+
+; Cell pictures, from FOG up to PUMP. Each map sets its walls
+pictures: .word GFX_FOG, GFX_BLANK, 0, 0, GFX_ROCK, GFX_WATER, GFX_PUMP
+
+; ---------------------------------------------------------------- data that never changes
+.rom
+; Where rivals come in: x, y and the cell
+corners: .word 0, 256, grid+STRIDE+1,  15*256, 14*256, grid+14*STRIDE+16
+        .word 15*256, 256, grid+STRIDE+16,  0, 14*256, grid+14*STRIDE+1
+
+; Original tunes. The gap after each note tells repeated ones apart.
+SOUND: .word 0                          ; any 0 in the ROM
+silence: .word REST, 30000, silence, 0
+; The curtain of each level, of 3 bars: about 3 seconds. After it there are only effects
+tune_road:
+        .word A4, 5, REST, 1, A4, 2, REST, 1, A4, 2, REST, 1, C5, 11, REST, 1
+        .word D4, 2, F4, 2, A4, 2, D5, 2, F5, 2, A5, 2, G5, 11, REST, 1
+        .word E5, 2, REST, 1, E5, 2, REST, 1, G5, 5, REST, 1, A5, 11, REST, 1
+        .word silence, 0
+tune_lost:
+        .word A4, 5, REST, 1, A4, 2, REST, 1, A4, 2, REST, 1, F4, 11, REST, 1
+        .word E4, 5, REST, 1, Ds5, 2, REST, 1, D5, 2, REST, 1, C5, 5, REST, 1, B4, 5, REST, 1
+        .word A3, 23, REST, 1
+        .word silence, 0
+tune_clear:
+        .word C5, 2, REST, 1, C5, 2, REST, 1, C5, 2, REST, 1, E5, 8, REST, 1
+        .word D5, 2, REST, 1, E5, 2, REST, 1, G5, 5, REST, 1
+        .word C5, 2, E5, 2, G5, 2, A5, 17, REST, 1
+        .word silence, 0
+sfx_honk:
+        .word -89*256, 2, -94*256, 1, -89*256, 2
+        .word 0, 0
+sfx_gift:
+        .word C5, 2, E5, 2, G5, 2, A5, 4
+        .word 0, 0
+sfx_wall:
+        .word -220*256, 1, -170*256, 1, -240*256, 2
+        .word 0, 0
+sfx_stop:
+        .word -60*256, 1, -75*256, 1, -95*256, 1, -120*256, 1, -150*256, 2
+        .word 0, 0
+sfx_crash:
+        .word -150*256, 2, -230*256, 2, -180*256, 2, -245*256, 5
+        .word 0, 0
+
+maps: .word map_1, map_2, map_3, map_4, map_5
+.legend '.' EMPTY
+.legend '#' BRICK
+.legend '%' ROCK
+.legend '~' WATER
+.legend ':' FOG
+.legend 'P' PUMP
+.legend '1' START_1
+.legend '2' START_2
+; The roundabout
+map_1: .word GFX_WALL_1
+.cells "................"
+.cells ".###.#....#.###."
+.cells ".#...#.##.#...#."
+.cells "...#........#..."
+.cells ".#.##.%..%.##.#."
+.cells ".#............#."
+.cells "...##.###..##..."
+.cells ".%....#P#....%.."
+.cells "...##.###..##..."
+.cells ".#....1.2.....#."
+.cells ".#.##.%..%.##.#."
+.cells "...#........#..."
+.cells ".###.#.##.#.###."
+.cells "................"
+; The two bridges
+map_2: .word GFX_WALL_2
+.cells "....#......#...."
+.cells ".##.#.####.#.##."
+.cells ".#............#."
+.cells "...~~~~.~~~~...."
+.cells ".#.~.......~.##."
+.cells ".#.~.#####.~..#."
+.cells "...~.#.P.#.~...."
+.cells ".#...#####...##."
+.cells ".#.~..1.2..~..#."
+.cells "...~.......~...."
+.cells ".#.~~~~.~~~~.##."
+.cells ".#............#."
+.cells ".##.#.####.#.##."
+.cells "....#......#...."
+; The foggy valley
+map_3: .word GFX_WALL_3
+.cells "..##...::...##.."
+.cells "....#..::..#...."
+.cells ".##.#.%::%.#.##."
+.cells ".#...........#.."
+.cells "...::::##::::..."
+.cells "%#.::......::.#%"
+.cells "...::.1##2.::..."
+.cells ".#.....#P#....#."
+.cells ".##.::.##..::.#."
+.cells "....::....#::..."
+.cells ".%#...%..%...#%."
+.cells "....#..::..#...."
+.cells ".##.##.::.##.##."
+.cells "................"
+; The canyon of echoes
+map_4: .word GFX_WALL_1
+.cells "................"
+.cells ".%%.#%.##.%#.%%."
+.cells ".%...%....%...%."
+.cells "...#...%%...#..."
+.cells ".#.#.#....#.#.#."
+.cells "...%.######.%..."
+.cells ".#...#1.P2#...#."
+.cells ".#.%.######.%.#."
+.cells "...#...~~...#..."
+.cells ".%...#.~~.#...%."
+.cells ".%.#.%....%.#.%."
+.cells "...#...##...#..."
+.cells ".##...%##%...##."
+.cells "................"
+; The islands
+map_5: .word GFX_WALL_2
+.cells "...#...~~...#..."
+.cells ".#.#.#.~~.#.#.#."
+.cells ".#...#....#...#."
+.cells "...~~..##..~~..."
+.cells "##.~~.#::#.~~.##"
+.cells "......#::#......"
+.cells ".%.##......##.%."
+.cells "....#.###.1#...."
+.cells "~~#...#P#...#.~~"
+.cells "~~#.#.###.2.#.~~"
+.cells "....#......#...."
+.cells ".#.....::.....#."
+.cells ".#.###.::.###.#."
+.cells "................"
+
+.legend '.' 0
+.legend '#' 1
+title_art:
+.cells ".###..####.####.####.#....####.."
+.cells ".#..#.#....#.....#...#....#....."
+.cells ".###..###..###...#...#....###..."
+.cells ".#..#.#....#.....#...#....#....."
+.cells ".###..####.####..#...####.####.."
+.cells "................................"
+.cells ".....####..##..#...#.#...#......"
+.cells "......#...#..#.#...#.##..#......"
+.cells "......#...#..#.#.#.#.#.#.#......"
+.cells "......#...#..#.##.##.#..##......"
+.cells "......#....##..#...#.#...#......"
+
+; ---------------------------------------------------------------- texts
+text_help_1: .text "GUARD THE PUMP WITH YOUR HORN"
+text_help_2: .text "ROCKS SEND YOUR HONK BACK"
+text_help_3: .text "FOG SWALLOWS IT"
+text_help_4: .text "ARROWS DRIVE   A HONK"
+text_one:    .text "START  1 PLAYER"
+text_two:    .text "B      2 PLAYERS"
+text_start:  .text "PRESS START"
+text_scores: .text "SCORE             TOP"
+text_labels: .text "ROAD    CARS   LEFT"
+text_paused: .text "PAUSED"
+text_blank:  .text "      "
+text_clear:  .text "WELL DONE"
+text_over:   .text "GAME OVER"
+text_gas:    .text "OUT OF GAS"
+text_score:  .text "SCORE "
+
+.graphics "beetle.txt"
+
+; ---------------------------------------------------------------- variables
+.ram
+state: .word 0
+level: .word 0
+lives: .word 0
+timer: .word 0
+; 0x8000 if the last frame seen had the highest bit, plus 1: no test then falls on 0 or 0x8000
+last_frame: .word 1
+pad: .word 0
+pad_low: .word 0
+frames: .word 0                         ; not yet used by a step
+pace: .word 2                           ; frames per step
+walk: .word 0
+two: .word 0
+music: .word 0
+music_left: .word 0
+music_note: .word 0
+effect: .word 0
+effect_left: .word 0
+note: .word 0
+score: .word '0', '0', '0', '0', '0', '0', 0
+top:   .word '0', '0', '0', '0', '0', '0', 0
+        .fill SHOWN, 0                  ; the same digits, as they are on the screen
+zeros: .word '0', '0', '0', '0', '0', '0'
+amount: .word 0
+a_hit: .word 0
+btn_a: .word 0
+start_hit: .word 0
+.repeat start, up, down, left, right, b
+btn_?: .word 0
+.endrepeat
+
+gift: .word GFX_HOOK                    ; the last one, so the first is the big horn
+gift_x: .word -1
+gift_y: .word 0
+luck: .word 2                           ; rivals to stop until the next gift
+shown: .word 0
+pump_shown: .word GFX_PUMP
+loud: .word 0
+locked: .word 0
+red: .word 0
+shield: .word 0
+
+beat: .word 0
+random: .word 0
+wish: .word 0
+fire: .word 0
+at: .word 0
+speed: .word 0
+vx: .word 0
+vy: .word 0
+way: .word 0
+words: .word 0
+go: .word 0
+coming: .word 0
+touched: .word 0
+near: .word 0
+hits: .word 0
+tough: .word 0
+turn: .word 0
+waiting: .word 0
+left: .word 0
+spawn_wait: .word 0
+corner: .word 0
+blink: .word 0
+message: .word 0
+pump_x: .word 0
+pump_y: .word 0
+wall_picture: .word 0
+crack_picture: .word 0
+.repeat life, dir, x, y, at, half, box, echo, side
+honk_?: .word 0
+.endrepeat
+
+.repeat c0, c1, c2, c3
+.repeat state, human, x, y, at, part, dir, wish, vx, vy, speed, look, hits, struck, safe, fire, reload
+?_??: .word 0
+.endrepeat
+.repeat life, dir, x, y, at, half, echo
+?w_??: .word 0
+.endrepeat
+?_box: .word SCREEN, SPR_NOTHING        ; where it was last drawn, and with what picture
+?w_box: .word 0
+?w_shown: .word SCREEN, GFX_SILENT
+.endrepeat
+.repeat c0, c3
+; The two lists of each actor: what they point to, and whose turn it is
+?_turn: .word 0
+?_src_a: .word SPR_NOTHING
+?_src_b: .word SPR_NOTHING
+?_dst_a: .word SCREEN
+?_dst_b: .word SCREEN
+?_home_x: .word 0
+?_home_y: .word 0
+?_home_at: .word 0
+.endrepeat
+
+cell: .word 0
+cell_at: .word 0
+look_at: .word 0
+column: .word 0
+row: .word 0
+probe: .word 0
+digit: .word 0
+src: .word 0
+dst: .word 0
+picture: .word 0
+sprite: .word 0
+x: .word 0
+y: .word 0
+flip: .word 0
+units: .word 0
+char: .word 0
+rows: .word 0
+box: .word 0
+old_box: .word 0
+slot: .word 0
+gone: .word 0
+back: .word 0
+from: .word 0
+cell_dst: .word SCREEN                    ; where the pointers of the drawing loops are now
+cell_src: .word 0
+tile_dst: .word SCREEN
+tile_src: .word 0
+level_at: .word 0
+load_row_n: .word 0
+grid: .fill GRID_SIZE, 0

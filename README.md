@@ -5,6 +5,9 @@ language [Spade](https://spade-lang.org), and *Bolts & Wine*, a color
 platform game written for it. Level 1 follows round 1 of Nuts & Milk (Hudson Soft, 1984); the
 characters, art and code are original.
 
+There are three more games, at http://localhost:8123/emu/?game=glug, http://localhost:8123/emu/?game=beetle and
+http://localhost:8123/emu/?game=frost.
+
     npm start     # then open http://localhost:8123/
     npm test      # needs Node only; the CPU tests also need Swim and Icarus Verilog, or are skipped
     npm run chips # the chips of the CPU
@@ -23,6 +26,82 @@ the other. Dropping onto a spring bounces you up to the ropes. Jumping over
 the Bolt earns 200. Water and the Bolt cost a life and
 restart the level; a fall of more than four cells stuns you.
 
+## GLUG!
+
+You are Gota, a plumber in a pointed raincoat. A beetle, a rubber duck and an old sock keep coming out
+of the drain. Its characters, art, rooms and tunes are original. X jumps, Z runs and Enter pauses.
+On the title, Enter starts a game for one, and Z (B) one for two: the other player is Boya, a small diver.
+
+| | Move | Jump | Run |
+|---|---|---|---|
+| Gota | left and right arrows | X or `.` | Z or `,` |
+| Boya | A and D | G | F |
+
+- Hit a ledge from below to tip over what is on it (50 points), and touch it to flush it (500).
+- After 5 seconds it gets up, red and twice as fast.
+- Whatever walks off the floor comes out of the drain again.
+- The soap (200) makes all of them slip for 4 seconds: any of them can be flushed then.
+- There are 3 rooms, again and again. Each time there is one more to flush, from 3 up to 9, and from the
+  fourth on they are all fast from the start.
+
+Gota moves in every step, but only one of the three critters does, in turns. With two players there are
+5 lives for both, and only two critters at once: Boya is drawn with the routine of the third one, as
+there is no RAM left for another. Each step then takes 4 frames, not 2, and everything goes further in it:
+the game is about as fast, but less smooth. It reaches 14 steps per second of the 15 it should.
+
+## Beetle Town
+
+A top-view driving game for one or two. You guard the fuel pump in the middle of the map, and rival cars
+come in from the four corners. Everybody fights with the horn. Its maps, cars, art and tunes are original.
+Each level starts with a short tune, and then there are only sound effects.
+On the title, Enter starts a game for one, and Z (B) one for two.
+
+| | Drive | Honk |
+|---|---|---|
+| Player 1 | arrows | X or `.` |
+| Player 2 | W, A, S and D | G |
+
+- A honk flies up to 5 cells. The first one cracks a wall, and the second one breaks it.
+- Rocks send it back, once: then it can hit its own driver. It flies over water, and fog swallows it.
+- A rival is worth 200 points. From the second level on, every third one is purple and takes 2 honks.
+- You lose if a rival honks at the pump, or without lives: 3, or 5 for both players.
+- Every second rival that you stop leaves a gift where it was. Drive over it to take it. There is only
+  one at a time, and they come in this order:
+
+  | Gift | What it does |
+  |---|---|
+  | Big horn | honks fly 8 cells and break a wall at once, until a life is lost |
+  | Padlock | honks do nothing to the pump for about 13 seconds |
+  | Red light | the rivals stop for about 7 seconds |
+  | Bubble | nothing hurts you for about 10 seconds |
+  | Spare wheel | one more life |
+  | Tow hook | takes away all the rivals on the map |
+
+- There are 5 maps, again and again, with 6 rivals in the first level and 2 more in each one, up to 20.
+
+There are three rivals at once, or two with two players. Only the players have a fast drawing routine of
+their own, as there is no RAM for more, so it runs at about 22 steps per second, or 14 with two players.
+
+## Frost Alpinist
+
+A climbing game for one or two. Nilo climbs a mountain of ice, and Uma with them. Its characters, art, screens and
+tunes are original. On the title, Enter starts a game for one, and Z (B) one for two.
+
+| | Move | Jump | Pickaxe |
+|---|---|---|---|
+| Nilo | left and right arrows | X or `.` | Z or `,` |
+| Uma | A and D | G | F |
+
+- Hit the ice from below to break it (10 points), and go up through the hole. Reaching the highest floor
+  takes you to the next screen (500).
+- A stoat that comes to a hole turns back, and soon the hole is whole again.
+- Swing the pickaxe at a stoat, or break the ice under it (400). Touching it costs a life.
+- Every fourth screen is a summit: jump and catch the snow owl (3000). The berries are worth 300.
+- There are 3 mountains, again and again. From the second one on, the stoats and the owl are twice as fast.
+
+With two players there are 5 lives for both, and only two stoats: Uma is drawn with the routine of the third
+one. The program takes all the RAM there is for it but 30 words.
+
 ## The machine
 
     subleq a, b, c      mem[b] -= mem[a];  if the result is <= 0, jump to c
@@ -35,10 +114,10 @@ as the one of the NES, and takes 54 cycles per instruction: about 550 instructio
 | `0x0000-0x7FFF` | ROM, 64 KB: execution starts at 0; pictures, levels, texts and tunes. Writing to it plays a note |
 | `0x8000-0xBFFF` | RAM, 32 KB: code, from its first word, and variables |
 | `0xC000-0xFBFF` | the picture |
-| `0xFC00-0xFFFF` | the buttons, read-only: the same word at every address |
+| `0xFC00-0xFFFF` | the buttons of both players, read-only: the same word at every address |
 
-Both bytes of that word have a bit for each button, 1 while it is down. From the lowest: A, B, START, up,
-down, left and right. The highest is FRAME, which switches in each frame. The game reads the word once
+The high byte of that word is player 1 and the low one player 2, with a bit for each button, 1 while it is down. From the lowest: A, B, START, up,
+down, left and right. The highest of both is FRAME, which switches in each frame. The game reads the word once
 and splits it by subtracting each bit, from the highest.
 
 **Video.** 256x240 pixels in 15 fixed colors and black, with no tiles or sprites: the CPU draws
@@ -112,7 +191,7 @@ They check the address and enables in every cycle, and all the data written.
 
 ## The rest of the computer
 
-22 more chips and 2 memories: **41 chips in all**. They only exist as the list of connections in
+23 more chips and 2 memories: **42 chips in all**. They only exist as the list of connections in
 `docs/netlist.js`, the same one the schematic is drawn from.
 
 | Chips | Used for |
@@ -121,7 +200,7 @@ They check the address and enables in every cycle, and all the data written.
 | 4 | sharing the RAM between the beam and the CPU |
 | 2 | from a byte to one pixel |
 | 2 | color wave, sync and burst |
-| 1 | buttons |
+| 2 | buttons of two players |
 | 3 | sound |
 | 5 | gates, also for picking a memory |
 
@@ -182,7 +261,7 @@ in RAM), `.word a, b`, `.fill count, value`, `.text "ABC"`
 ## Files
 
 - `emu/`: the machine, video, assembler and page
-- `programs/`: the game and its art
+- `programs/`: the games and their art
 - `tests/`: unit tests, plus an automated player that wins both levels using only the buttons
 - `src/`: the CPU and its chips in Spade
 - `docs/`: the schematic of the whole computer, and the list of connections it is drawn from

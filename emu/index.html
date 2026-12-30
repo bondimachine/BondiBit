@@ -10,13 +10,21 @@
   canvas { image-rendering: pixelated; background: #000; }
   p { margin: 0 12px; text-align: center; }
   kbd { padding: 1px 6px; border: 1px solid #5a5366; border-radius: 4px; color: #fff; }
+  a { color: #8fd8e8; }
   #error { color: #ff9a8a; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <canvas id="screen" width="256" height="240" aria-label="Game screen"></canvas>
-<p><kbd>← ↑ ↓ →</kbd> move and climb &nbsp; <kbd>X</kbd> A: jump &nbsp; <kbd>Z</kbd> B: run &nbsp;
-  <kbd>Enter</kbd> START pause, then <kbd>Z</kbd> restart level</p>
+<p id="keys"><kbd>← ↑ ↓ →</kbd> move and climb &nbsp; <kbd>X</kbd> A: jump &nbsp; <kbd>Z</kbd> B: run &nbsp;
+  <kbd>Enter</kbd> START pause<span id="restart">, then <kbd>Z</kbd> restart level</span></p>
+<p id="two" hidden>With two players, Gota: arrows, <kbd>.</kbd> jump, <kbd>,</kbd> run &nbsp;
+  Boya: <kbd>A</kbd> <kbd>D</kbd> move, <kbd>G</kbd> jump, <kbd>F</kbd> run</p>
+<p id="drive" hidden><kbd>← ↑ ↓ →</kbd> drive &nbsp; <kbd>X</kbd> or <kbd>.</kbd> honk &nbsp; <kbd>Enter</kbd> START pause &nbsp;
+  Player 2: <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> drive, <kbd>G</kbd> honk</p>
+<p id="climb" hidden><kbd>← →</kbd> move &nbsp; <kbd>X</kbd> or <kbd>.</kbd> jump &nbsp; <kbd>Z</kbd> or <kbd>,</kbd> pickaxe &nbsp; <kbd>Enter</kbd> START pause &nbsp;
+  Player 2: <kbd>A</kbd> <kbd>D</kbd> move, <kbd>G</kbd> jump, <kbd>F</kbd> pickaxe</p>
+<p><a href="?game=game">Bolts &amp; Wine</a> &nbsp; <a href="?game=glug">GLUG!</a> &nbsp; <a href="?game=beetle">Beetle Town</a> &nbsp; <a href="?game=frost">Frost Alpinist</a></p>
 <p id="stats">Loading…</p>
 <p id="error" role="alert"></p>
 <script type="module">
@@ -26,7 +34,8 @@ import { Machine, FRAME_CYCLES, noteHz } from './machine.js';
 import { COLORS } from './video.js';
 
 const KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
-  KeyX: 'A', KeyZ: 'B', Enter: 'START' };
+  KeyX: 'A', KeyZ: 'B', Period: 'A', Comma: 'B', Enter: 'START',
+  KeyW: 'UP2', KeyS: 'DOWN2', KeyA: 'LEFT2', KeyD: 'RIGHT2', KeyG: 'A2', KeyF: 'B2' };
 const el = id => document.getElementById(id);
 const read = async name => {
   const reply = await fetch(`../programs/${name}`, { cache: 'no-store' });
@@ -35,7 +44,17 @@ const read = async name => {
 };
 
 try {
-  const program = assemble(await read('game.sq'), { 'graphics.txt': await read('graphics.txt') });
+  const games = { game: ['Bolts & Wine', 'graphics.txt'], glug: ['GLUG!', 'glug.txt'], beetle: ['Beetle Town', 'beetle.txt'],
+    frost: ['Frost Alpinist', 'frost.txt'] };
+  const asked = new URLSearchParams(location.search).get('game');
+  const name = Object.hasOwn(games, asked) ? asked : 'game', [title, art] = games[name];
+  document.title = title;
+  const program = assemble(await read(`${name}.sq`), { [art]: await read(art) });
+  el('restart').hidden = name !== 'game';
+  el('two').hidden = name !== 'glug';
+  el('keys').hidden = name === 'beetle' || name === 'frost';
+  el('climb').hidden = name !== 'frost';
+  el('drive').hidden = name !== 'beetle';
   const { symbols, instructions } = program;
   const machine = new Machine(buildRom(program), symbols.get('idle'));
   const context = el('screen').getContext('2d');
@@ -47,7 +66,7 @@ try {
   // Whole-number scaling, so every game pixel is the same size
   const resize = () => {
     const dots = devicePixelRatio || 1;
-    const fit = Math.min(innerWidth * dots / 256, (innerHeight - 110) * dots / 240);
+    const fit = Math.min(innerWidth * dots / 256, (innerHeight - 170) * dots / 240);
     el('screen').style.width = `${256 * Math.max(1, Math.floor(fit)) / dots}px`;
   };
   addEventListener('resize', resize);
