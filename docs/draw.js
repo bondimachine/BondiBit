@@ -1,6 +1,6 @@
 // Draws docs/schematic.svg from docs/netlist.js:  npm run schematic
 import { writeFileSync } from 'node:fs';
-import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER } from './netlist.js';
+import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO } from './netlist.js';
 
 const W = 1600, out = [];
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -60,7 +60,7 @@ line([[770, 296], [770, 394]], 'wire both');
 line([[1000, 607], [1000, 627]], 'wire both');
 
 // ---------------------------------------------------------------- chips
-text(40, 780, '2. The video: how the pixels move', 'head');
+text(40, 780, '2. The video and the sound', 'head');
 const v = 820;
 block(40, v, 190, 100, 'Clocks', ['U20, U21', 'MASTER: 21.477 MHz', 'pixels and CPU: / 4', 'color: / 6']);
 block(40, v + 170, 190, 84, 'Beam counters', ['U22-U24', '342 pixels a line', '262 lines a frame']);
@@ -81,9 +81,16 @@ line([[395, v + 114], [395, v + 164]], 'thick arrow'); text(405, v + 144, 'addre
 line([[645, v + 120], [645, v + 164]], 'thick both'); text(655, v + 144, 'data', 'small');
 line([[230, v + 20], [1125, v + 20], [1125, v + 164]], 'wire arrow'); text(1110, v + 12, '6 delays of the color wave', 'small', 'end');
 line([[135, v + 254], [135, v + 340], [294, v + 340]], 'wire arrow'); line([[490, v + 340], [1445, v + 340], [1445, v + 260]], 'wire arrow');
-text(40, v + 402, 'The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.', 'note');
+block(300, v + 410, 190, 70, 'Note', ['U41: 74HC377', 'loaded by writing to the ROM']);
+block(560, v + 410, 170, 70, 'Down counter', ['U42: 74HC40103', 'from the note to 0']);
+block(790, v + 410, 190, 70, 'Divide by 2', ['U43: 74HC74', 'a square wave']);
+block(1330, v + 410, 230, 70, 'Audio', ['a separate output']);
+line([[188, v + 445], [294, v + 445]], 'thick arrow'); text(188, v + 435, 'data, from the CPU', 'small');
+line([[490, v + 445], [554, v + 445]], 'thick arrow'); line([[730, v + 445], [784, v + 445]], 'wire arrow'); line([[980, v + 445], [1324, v + 445]], 'wire arrow');
+line([[90, v + 254], [90, v + 510], [645, v + 510], [645, v + 486]], 'wire arrow'); text(300, v + 504, 'H6: 3 ticks per line', 'small');
+text(40, v + 552, 'The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.', 'note');
 
-const TOP = 1280;
+const TOP = 1430;
 text(40, TOP, '3. Every connection', 'head');
 text(40, TOP + 24, 'Wires with the same name are connected. The number is the pin of the DIP package. A bar means active low; n.c. is left unconnected.', 'note');
 const legend = [['A0-A16, D0-D7: buses', 'bus'], ['clocks', 'clock'], ['control and data bits', 'net'], ['supply', 'power']];
@@ -165,6 +172,10 @@ text(40, y - 14, 'The video, the buttons and the memory select', 'head');
 y += 60;
 rows([['U20', 'U21', 'U22', 'U23'], ['U25', 'U26', 'U27', 'U28'], ['U24', 'U29', 'U30', 'U31'], ['U32', 'U33']]);
 gates(['U34', 'U35', 'U36', 'U37', 'U38']);
+text(40, y - 10, 'The sound', 'head');
+y += 64;
+rows([['U41', 'U42', 'U43']]);
+y += 10;
 
 text(40, y - 10, 'Memories', 'head');
 MEMORIES.forEach((m, i) => {
@@ -182,6 +193,11 @@ MIXER.forEach(([n, use, ohms], i) => {
   line([[260, at], [340, at], [340, y + 34]]); text(275, at - 5, use, 'small');
 });
 line([[340, y + 34], [420, y + 34]], 'wire arrow'); text(430, y + 38, 'to the TV, which is 75 ohms: composite video, 1 volt', 'name');
+text(900, y, 'Audio output', 'head');
+net(960, y + 38, AUDIO.net, 'end'); line([[966, y + 34], [1100, y + 34]]); box(1000, y + 26, 60, 16); text(1030, y + 38, AUDIO.series, 'pin', 'middle');
+line([[1100, y + 34], [1160, y + 34]]); line([[1160, y + 22], [1160, y + 46]]); line([[1168, y + 22], [1168, y + 46]]); text(1164, y + 14, AUDIO.capacitor, 'pin', 'middle');
+line([[1168, y + 34], [1240, y + 34]], 'wire arrow'); text(1250, y + 38, 'to the audio input: about 0.45 volts', 'name');
+line([[1100, y + 34], [1100, y + 106]]); box(1092, y + 54, 16, 36); text(1114, y + 76, AUDIO.ground, 'pin'); net(1100, y + 120, 'GND', 'middle');
 const H = y + 34 + MIXER.length * 34 + 20;
 
 const style = `

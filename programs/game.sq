@@ -50,6 +50,26 @@
 .equ GRAVITY 4
 .equ MAX_FALL 64
 
+; Notes: the ticks between two changes of the wave, minus 1, negated and in the high byte. There are
+; 47,099 ticks per second.
+.equ REST 0
+.equ A3  -106*256
+.equ C4  -89*256
+.equ D4  -79*256
+.equ E4  -70*256
+.equ F4  -66*256
+.equ G4  -59*256
+.equ A4  -53*256
+.equ B4  -47*256
+.equ C5  -44*256
+.equ Cs5 -41*256
+.equ D5  -39*256
+.equ Ds5 -37*256
+.equ E5  -35*256
+.equ F5  -33*256
+.equ G5  -29*256
+.equ A5  -26*256
+
 ; Game states
 .equ TITLE   0
 .equ LOADING 1
@@ -68,9 +88,10 @@ next:   JNE FRAME, last_frame, step
 idle:   JEQ FRAME, last_frame, idle
 step:   MOV FRAME, last_frame
         CALL read_buttons
+        JEQ state, #PAUSED, paused
+        CALL play_sound
         JEQ state, #PLAY, play
         JEQ state, #LOADING, loading
-        JEQ state, #PAUSED, paused
         JEQ state, #HIT, hit
         JEQ state, #CLEARED, cleared
 ; title and end screens
@@ -108,6 +129,7 @@ play:   JGT start_hit, pause
         CALL run_bonus
         JMP next
 pause:  MOV #PAUSED, state
+        SUBLEQ #REST, SOUND
         MOV #text_paused, src
         MOV #SCREEN+2*13, dst
         CALL print
@@ -122,6 +144,7 @@ restart:
 paused: JGT BTN_B, restart              ; B starts the level again
         JLE start_hit, next
         MOV #PLAY, state
+        SUBLEQ music_note, SOUND
         MOV #text_blank, src
         MOV #SCREEN+2*13, dst
         CALL print
@@ -137,6 +160,7 @@ hit:    SUB #1, timer
 game_over:
         MOV #text_over, src
         CALL show_end
+        MOV #tune_over, music
         JMP next
 
 cleared:
@@ -149,6 +173,7 @@ cleared:
 victory:
         MOV #text_win, src
         CALL show_end
+        MOV #tune_win, music
         MOV #1904, pair_x
         MOV #2304, pair_y
         CALL draw_pair
@@ -160,6 +185,41 @@ victory:
         MOV #popup_box, slot
         CALL draw_still
         JMP next
+
+; ---------------------------------------------------------------- sound
+; Writing to the ROM loads the note. Tunes are pairs of a note and its frames; after the last one,
+; a pair with 0 frames says where to go on. The music keeps its place under the effects, which
+; just end. To start one, aim `music` or `effect` at it and leave 1 frame of the one before.
+.sub play_sound
+        SUBLEQ #1, music_left, @music
+@effect: JLE effect_left, @done
+        SUB #1, effect_left
+        JGT effect_left, @done
+        LOAD effect, note
+        ADD #1, effect
+        LOAD effect, effect_left
+        ADD #1, effect
+        JLE effect_left, @back
+        SUBLEQ note, SOUND
+        RET
+@back:  SUBLEQ music_note, SOUND
+@done:  RET
+@again: MOV music_note, music
+@music: LOAD music, music_note
+        ADD #1, music
+        LOAD music, music_left
+        ADD #1, music
+        JLE music_left, @again
+        JGT effect_left, @effect
+        SUBLEQ music_note, SOUND
+.endsub
+
+.sub be_quiet
+        SUBLEQ #REST, SOUND
+        CLR effect_left
+        MOV #silence, music
+        MOV #1, music_left
+.endsub
 
 ; ---------------------------------------------------------------- input
 ; *_hit is positive only on the frame the button goes down.
@@ -355,6 +415,8 @@ victory:
         CALL draw_spring
         CLR grounded
         MOV #-SPRING_SPEED, speed_y
+        MOV #sfx_spring, effect
+        MOV #1, effect_left
         JMP @drop
 @squeeze:
         RET
@@ -453,6 +515,8 @@ victory:
         JMP @fall
 @stay:  RET
 @leap:  MOV #-JUMP_SPEED, speed_y
+        MOV #sfx_jump, effect
+        MOV #1, effect_left
         CLR climbing
 
 ; walk or run, and stop at walls
@@ -482,6 +546,8 @@ victory:
 @jump:  JLE grounded, @fall
         JLE a_hit, @fall
         MOV #-JUMP_SPEED, speed_y
+        MOV #sfx_jump, effect
+        MOV #1, effect_left
 
 @fall:  CLR grounded
         ADD #GRAVITY, speed_y
@@ -773,6 +839,8 @@ victory:
 @lose:  CALL lose_life
         RET
 @fruit: STORE #EMPTY, cell_at
+        MOV #sfx_fruit, effect
+        MOV #1, effect_left
         MOV #pictures-BANANA, probe
         ADD cell, probe
         LOAD probe, gone
@@ -783,6 +851,7 @@ victory:
         CALL add_score
         SUB #1, fruit
         JGT fruit, @done
+        MOV #sfx_door, effect
         MOV door_column, column
         MOV door_row, row
         MOV #GFX_HOUSE+4*64, gone
@@ -800,6 +869,8 @@ victory:
         RET
 @door:  JGT fruit, @done
         MOV #CLEARED, state
+        CALL be_quiet
+        MOV #tune_clear, music
         MOV #score+3, digit             ; what is left of the bonus
         MOV bonus+1, amount
         SUB #'0', amount
@@ -864,6 +935,8 @@ victory:
         MOV #score+3, digit
         MOV #2, amount
         CALL add_score
+        MOV #sfx_points, effect
+        MOV #1, effect_left
         MOV wine_x, x
         MOV wine_y, y
         SUB #384, y
@@ -891,6 +964,8 @@ victory:
 
 .sub lose_life
         MOV #HIT, state
+        CALL be_quiet
+        MOV #tune_hit, music
         MOV #60, timer
         MOV #bolt_box, slot             ; or its colors would mix with Wine's
         CALL hide_box
@@ -1211,6 +1286,8 @@ victory:
 
 .sub show_title
         MOV #TITLE, state
+        CALL be_quiet
+        MOV #tune_title, music
         CALL clear_screen
         MOV #title_art, src
         MOV #SCREEN+2*TILE_ROW, dst
@@ -1257,6 +1334,7 @@ victory:
 ; End screen with the message at src and the final score
 .sub show_end
         MOV #ENDED, state
+        CALL be_quiet
         CALL clear_screen
         MOV #SCREEN+12*TILE_ROW+2*11, dst
         CALL print
@@ -1276,6 +1354,7 @@ victory:
 ; A hop crosses 192 units, so it lasts n = 192 / speed frames and takes off at 2 * (n + 1).
 .sub begin_level
         MOV #LOADING, state
+        CALL be_quiet
         CALL hide_actors
         CLR popup_left
         CLR row
@@ -1309,7 +1388,7 @@ victory:
         MOV #grid+STRIDE+1, cell_at
 .endsub
 
-; Unpacks and draws one row, over what was there. After the last one,  starts the game..
+; Unpacks and draws one row, over what was there. After the last one, starts the game.
 .sub load_row
         CLR column
         MOV load_row_n, row
@@ -1360,6 +1439,10 @@ victory:
         CALL animate_wine
         CALL draw_bolt
         MOV #PLAY, state
+        MOV #1, music_left
+        MOV #tune_1, music
+        JLE level, @done
+        MOV #tune_2, music
 @done:
 .endsub
 
@@ -1442,6 +1525,92 @@ pictures: .word GFX_BANANA, GFX_WATER, 0, 0, GFX_EMPTY, GFX_FRUIT, GFX_ROPE
 .legend 'W' START_WINE
 .legend 'B' START_BOLT
 
+; Original tunes. The gap after each note tells repeated ones apart.
+SOUND: .word 0                          ; any 0 in the ROM
+silence: .word REST, 30000, silence, 0
+tune_1:
+.repeat C4, G4, C5, E5, D5, C5, G4, REST
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat F4, A4, C5, F5, E5, D5, C5, REST
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat G4, B4, D5, G5, F5, D5, B4, G4
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat C4, E4, G4, C5, E5, REST, C5, REST
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat A3, E4, A4, C5, E5, C5, A4, REST
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat D4, A4, D5, F5, E5, D5, A4, REST
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat G4, B4, D5, F5, E5, D5, C5, B4
+        .word ?, 8, REST, 1
+.endrepeat
+.repeat C5, REST, G4, REST, C5, REST, REST, REST
+        .word ?, 8, REST, 1
+.endrepeat
+        .word tune_1, 0
+tune_2:
+.repeat A4, C5, E5, C5, A4, C5, E5, REST
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat G4, B4, D5, B4, G4, B4, D5, REST
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat F4, A4, C5, A4, F4, A4, C5, E5
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat E4, B4, E5, B4, D5, REST, B4, REST
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat A4, C5, E5, C5, A4, C5, E5, REST
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat G4, B4, D5, G5, D5, B4, G4, REST
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat F4, A4, D5, F5, E5, D5, C5, B4
+        .word ?, 7, REST, 1
+.endrepeat
+.repeat A4, REST, E4, REST, A4, REST, REST, REST
+        .word ?, 7, REST, 1
+.endrepeat
+        .word tune_2, 0
+tune_title:
+        .word C5, 8, REST, 1, C5, 8, REST, 1, G5, 17, REST, 1, E5, 8, REST, 1, F5, 8, REST, 1, D5, 8, REST, 1, B4, 8, REST, 1, C5, 26
+        .word silence, 0
+tune_hit:
+        .word E5, 5, Ds5, 5, D5, 5, Cs5, 5, C5, 8, REST, 3, G4, 8, REST, 2, C4, 14
+        .word silence, 0
+tune_clear:
+        .word G4, 6, C5, 6, E5, 6, G5, 10, REST, 2, E5, 6, G5, 24
+        .word silence, 0
+tune_over:
+        .word C5, 14, REST, 2, G4, 14, REST, 2, E4, 14, REST, 2, F4, 8, E4, 8, D4, 8, C4, 36
+        .word silence, 0
+tune_win:
+        .word C5, 7, REST, 1, C5, 7, REST, 1, C5, 7, REST, 1, C5, 22, REST, 2, A4, 22, REST, 2, B4, 22, REST, 2, C5, 14, REST, 2, B4, 7, REST, 1, C5, 44
+        .word silence, 0
+sfx_jump:
+        .word -90*256, 2, -74*256, 2, -61*256, 2, -50*256, 2, -42*256, 2
+        .word 0, 0
+sfx_spring:
+        .word -120*256, 2, -84*256, 2, -59*256, 2, -42*256, 2, -30*256, 2, -22*256, 3
+        .word 0, 0
+sfx_fruit:
+        .word E5, 4, A5, 9
+        .word 0, 0
+sfx_door:
+        .word C5, 4, E5, 4, G5, 4, -21*256, 10
+        .word 0, 0
+sfx_points:
+        .word -29*256, 4, -21*256, 4, -17*256, 8
+        .word 0, 0
+
 ; Round 1 of Nuts & Milk, cell by cell
 level_1: .word GFX_BRICK, 8, 32, 20, 50
 .cells "................"
@@ -1516,6 +1685,12 @@ lives: .word 0
 fruit: .word 0
 timer: .word 0
 last_frame: .word 0
+music: .word 0                          ; the next pair
+music_left: .word 0
+music_note: .word 0
+effect: .word 0
+effect_left: .word 0
+note: .word 0
 score: .word '0', '0', '0', '0', '0', '0', 0
 top:   .word '0', '0', '0', '0', '0', '0', 0
 bonus: .word '4', '0', '0', '0', 0

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Machine, PROGRAM, FRAME } from '../emu/machine.js';
+import { Machine, PROGRAM, noteHz } from '../emu/machine.js';
 
 test('an instruction that overwrites its own c jumps to the new value', () => {
   const image = new Uint16Array(65536);
@@ -29,5 +29,16 @@ test('a frame runs the same instructions as single steps', () => {
     for (let i = 0; i < a.count; i++) b.step();
     assert.equal(a.pc, b.pc);
     assert.deepEqual(a.mem, b.mem);
+    assert.equal(a.note, b.note);
   }
+});
+
+test('writing to the ROM plays a note, and 0 is silence', () => {
+  const m = new Machine([6, 7, 3, 7, 7, 6, -(53 * 256), 0]);
+  m.step();
+  assert.equal(m.note, 53);
+  assert.ok(Math.abs(noteHz(53) - 436.1) < 0.1);
+  m.step();
+  assert.equal(m.note, 0);
+  assert.equal(noteHz(0), 0);
 });

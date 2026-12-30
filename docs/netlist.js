@@ -49,6 +49,12 @@ export const PACKAGES = {
   '74HC4040': { pins: 16, // 12-bit counter, on the falling edge
     in: [['CLK_N', 10], ['CLR', 11]],
     out: [9, 7, 6, 5, 3, 2, 4, 13, 12, 14, 15, 1].map((pin, i) => [`Q${i + 1}`, pin]) },
+  '74HC377': { pins: 20, // a 574 with an enable, always on
+    in: [['CLK', 11], ['E_N', 1], ...[3, 4, 7, 8, 13, 14, 17, 18].map((pin, i) => [`D${i}`, pin])],
+    out: [2, 5, 6, 9, 12, 15, 16, 19].map((pin, i) => [`Q${i}`, pin]) },
+  '74HC40103': { pins: 16, // counts down. PE_N loads P0-P7 on the next clock, PL_N at once
+    in: [['CP', 1], ['MR_N', 2], ['TE_N', 3], ['PL_N', 9], ['PE_N', 15], ...[4, 5, 6, 7, 10, 11, 12, 13].map((pin, i) => [`P${i}`, pin])],
+    out: [['TC_N', 14]] },
   '74HC574': { pins: 20,
     in: [...range(8, i => [`D${i + 1}`, i + 2]), ['CLK', 11], ['OE_N', 1]],
     out: range(8, i => [`Q${i + 1}`, 19 - i]) },
@@ -146,6 +152,12 @@ export const VIDEO = [
   chip('U37', '74HC02', '', [['LINE_SYNC', 'FRAME_SYNC', 'CSYNC_N'], ['H8', 'GND', 'H8_N'], ['SLOT_N', 'GND', 'SLOT'], ['WRITE_N', 'SLOT', 'RAM_OE_N']]),
   // The words from 0xFC00 are the buttons, not RAM
   chip('U38', '74HC30', '', [['A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'SLOT_N', 'WRITE_N', 'BUTTONS_N']]),
+  // Sound. Writing to the ROM loads the high byte, which comes last, as the note N. H6 goes up 3
+  // times per line, and every N + 1 of those SOUND changes. With 0 it stays still: silence.
+  chip('U41', '74HC377', 'Note', ['RAM_WE_N', 'A16', ...DATA, ...range(8, i => `N${i}`)]),
+  chip('U42', '74HC40103', 'Counts from the note to 0', ['H6', 'VCC', 'GND', 'VCC', 'NOTE_END_N', ...range(8, i => `N${i}`), 'NOTE_END_N']),
+  chip('U43', '74HC74', 'Cleans the pulse, and halves it', ['H6', 'VCC', 'VCC', 'NOTE_END_N', 'BEAT', 'VCC', 'VCC', 'SOUND_N',
+    'BEAT', null, 'SOUND', 'SOUND_N']),
 ];
 // The memories. CE is the second chip select of the RAM, active high.
 export const MEMORIES = [
@@ -157,3 +169,5 @@ export const MEMORIES = [
 export const VIDEO_INPUTS = ['MASTER', 'POWER_N', ...BUTTON_PINS];
 // Resistors from each net to the video output, which the TV loads with 75 ohms
 export const MIXER = [['CSYNC_N', 'sync', 910], ['BURST', 'burst', 1000], ['P3', 'brightness', 1000], ['WAVE', 'color', 560]];
+// To the audio input: a resistor in series, one to ground, and a capacitor
+export const AUDIO = { net: 'SOUND', series: '10K', ground: '1K', capacitor: '1 uF' };

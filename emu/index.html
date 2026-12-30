@@ -22,7 +22,7 @@
 <script type="module">
 import { assemble } from './asm.js';
 import { buildRom } from './rom.js';
-import { Machine, FRAME_CYCLES } from './machine.js';
+import { Machine, FRAME_CYCLES, noteHz } from './machine.js';
 import { COLORS } from './video.js';
 
 const KEYS = { ArrowUp: 'UP', ArrowDown: 'DOWN', ArrowLeft: 'LEFT', ArrowRight: 'RIGHT',
@@ -53,6 +53,29 @@ try {
   addEventListener('resize', resize);
   resize();
 
+  // The voice of the machine. Browsers only allow sound after a key or a click.
+  let audio, wave, volume, playAt = 0;
+  const startAudio = () => {
+    if (audio) return void audio.resume();
+    audio = new AudioContext();
+    wave = new OscillatorNode(audio, { type: 'square' });
+    volume = new GainNode(audio, { gain: 0 });
+    wave.connect(volume).connect(audio.destination);
+    wave.start();
+  };
+  addEventListener('keydown', startAudio);
+  addEventListener('pointerdown', startAudio);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) audio?.suspend(); else audio?.resume(); });
+  const play = note => {
+    if (audio?.state !== 'running') return;
+    // Frames come in bursts: play them evenly, a little later
+    const soon = audio.currentTime + 0.02;
+    playAt = playAt < soon - 0.02 || playAt > soon + 0.1 ? soon : playAt + 1 / 60;
+    const hz = noteHz(note), heard = hz > 0 && hz < 20000;
+    if (heard) wave.frequency.setValueAtTime(hz, playAt);
+    volume.gain.setValueAtTime(heard ? 0.06 : 0, playAt);
+  };
+
   const held = new Set();
   const tapped = new Set();   // so a press shorter than a frame is not lost
   addEventListener('keydown', e => {
@@ -72,6 +95,7 @@ try {
     for (; owed >= 1; owed--) {
       machine.runFrame(new Set([...held, ...tapped]), pixels);
       tapped.clear();
+      play(machine.note);
       used += Math.min(machine.used, FRAME_CYCLES);
       ran = true;
       if (++frames % 30 === 0) {

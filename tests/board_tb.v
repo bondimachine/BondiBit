@@ -2,7 +2,7 @@
 `timescale 1ns/100ps
 module tb;
   reg master = 0, power_n = 0, rst_n = 0;
-  real half; integer stop, limit, log, i, c, starts = 0;
+  real half; integer stop, limit, log, i, c, starts = 0, flips = 0;
   board u(master, power_n, rst_n, 1'b0, 1'b1, 1'b1, 1'b1, 1'b1, 1'b1, 1'b0);   // A and RIGHT are down
   wire wave = u.WAVE;
   real rise = 0, burst = 0;
@@ -10,6 +10,7 @@ module tb;
   wire fetch = {u.STEP2, u.STEP1, u.SERIAL, u.A0} == 4'b0100;   // the first cycle of an instruction
   always #(half) master = !master;
   always @(u.FRAME) starts = starts + 1;
+  always @(u.SOUND) flips = flips + 1;
   always @(posedge wave) rise = $realtime;
   always @(posedge u.R0) burst = $realtime;
   initial begin
@@ -20,11 +21,11 @@ module tb;
     log = $fopen("log.txt", "w");
     $fwrite(log, "%0d\n", i);
     $writememh("ram.out", u.RAM.m);
-    @(posedge u.BELOW); @(negedge u.CLK); starts = 0;
+    @(posedge u.BELOW); @(negedge u.CLK); starts = 0; flips = 0;
     // Each pixel clock of a frame: color, sync, time of the burst, and blank
     for (i = 0; i < 342 * 262; i = i + 1) begin
       $fwrite(log, "%h%b%b%b\n", {u.P3, u.P2, u.P1, u.P0}, u.CSYNC_N, u.H8_N | !u.H4 | !u.H5, u.BLANK); @(negedge u.CLK); end
-    $fwrite(log, "%0d\n", starts);
+    $fwrite(log, "%0d\n%0d\n", starts, flips);
     // The wave of each color, in twelfths of a wave ahead of the ring, or its level
     for (c = 0; c < 8; c = c + 1) begin
       force u.P0 = c[0]; force u.P1 = c[1]; force u.P2 = c[2];

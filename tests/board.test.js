@@ -16,7 +16,7 @@ import { render, WIDTH, HEIGHT, LINE_CYCLES, LINES } from '../emu/video.js';
 
 const skip = spawnSync('iverilog', ['-V']).error ? 'needs iverilog' : false;
 const run = promisify(execFile);
-const PROGRAM = `
+const source = note => `
   MOV #0x4321, 0xC000
   ADD #0x1111, 0xC000
   MOV 0xC000, x
@@ -30,6 +30,7 @@ const PROGRAM = `
   MOV 0xFF01, buttons+1
   MOV 0xFFFF, buttons+2
   MOV y, 0xC000+239*64+63
+  SUBLEQ tone, hush
   JMP 0xC000+100*64
   back: SUBLEQ #1, n, end
   JMP 0xC000+100*64
@@ -39,15 +40,17 @@ const PROGRAM = `
   n: .word 3
   buttons: .word 5, 5, 5
   .rom
-  fixed: .word 0x1234, 0x0101`;
+  fixed: .word 0x1234, 0x0101
+  tone: .word -(${note}*256+77)
+  hush: .word 0`;
 
 // stretch: how much slower than typical 74HC the chips are. half: half a period of MASTER, in ns.
-async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0 }) {
+async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0, note = 20 }) {
   const dir = mkdtempSync(join(tmpdir(), 'bondibit-board-'));
   after(() => rmSync(dir, { recursive: true, force: true }));
   let s = 99;
   const random = () => (s = s * 16807 % 2147483647) >> 7 & 0xffff;
-  const program = assemble(PROGRAM), image = Uint16Array.from({ length: 0x10000 }, random);
+  const program = assemble(source(note)), image = Uint16Array.from({ length: 0x10000 }, random);
   image.set(buildRom(program));
   image.set([program.symbols.get('fixed') + 1, 0xc000 + 7, program.symbols.get('back')], 0xc000 + 100 * 64);   // code in the picture
   image[0xc000 + 7] = 0x0202;
@@ -81,6 +84,9 @@ async function simulate({ stretch = 1, half = 23.28, rom, ram, seed = 0 }) {
   const wrong = picture.findIndex((c, i) => c !== expected[i]);
   assert.equal(wrong, -1, `pixel ${wrong % WIDTH} of line ${Math.floor(wrong / WIDTH)}`);
   assert.equal(log[1 + LINE_CYCLES * LINES], '1', 'FRAME switches once per frame');
+  assert.equal(m.note, note);
+  const flips = Number(log[2 + LINE_CYCLES * LINES]), wanted = note ? 3 * LINES / (note + 1) : 0;
+  assert.ok(Math.abs(flips - wanted) <= 1, `SOUND changes ${flips} times in a frame, not ${wanted}`);
   return { pixels, waves: log.slice(-8) };
 }
 
@@ -101,6 +107,6 @@ describe('the board', { skip, concurrency: true }, () => {
     });
     t.diagnostic(`waves ${waves.join(' ')}`);
   });
-  test('starts well from any state of its flip-flops', () => simulate({ seed: 3 }));
+  test('starts well from any state of its flip-flops', () => simulate({ seed: 3, note: 0 }));
   test('runs at half speed with chips 1.8 times slower', () => simulate({ stretch: 1.8, half: 46.56, rom: 70, ram: 25 }));
 });

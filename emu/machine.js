@@ -3,8 +3,8 @@
 //   subleq a, b, c:   mem[b] -= mem[a];  if the result is <= 0, jump to c
 //
 // Words and addresses are 16 bits; results wrap around and are compared as signed.
-// ROM, where execution starts, takes the lower half; then come the RAM and the picture. Writes to
-// the ROM do nothing.
+// ROM, where execution starts, takes the lower half; then come the RAM and the picture. Writing to
+// the ROM does not change it: the high byte of the result is the note to play.
 import { SCREEN, WIDTH, HEIGHT, LINE_CYCLES, BLANK_LINES, LINES, renderLine } from './video.js';
 
 export const ROM_SIZE = 0x8000;
@@ -18,6 +18,9 @@ export const BUTTONS = ['A', 'B', null, 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
 export const CYCLES = 54;                          // per instruction, as in src/main.spade
 export const FRAME_CYCLES = LINE_CYCLES * LINES;   // about 1650 instructions
 
+// The sound is a square wave that changes every note + 1 ticks, and there are 3 ticks per line
+export const noteHz = note => (note ? 21477272 / 4 / LINE_CYCLES * 3 / 2 / (note + 1) : 0);
+
 export class Machine {
   // idle: address of the program's "wait for the next frame" loop. Reaching it ends the
   // frame early, which saves host time and tells us how much of the frame was used.
@@ -30,6 +33,7 @@ export class Machine {
     this.used = 0;       // cycles used by the last frame
     this.count = 0;      // instructions run by the last frame
     this.overran = false;
+    this.note = 0;       // 0 is silence
   }
 
   // Runs one instruction.
@@ -37,7 +41,8 @@ export class Machine {
     const { pc, mem } = this;
     const a = mem[pc], b = mem[(pc + 1) & 0xffff];
     const result = (mem[b] - mem[a]) & 0xffff;
-    if (b >= ROM_SIZE && b < HIDDEN) mem[b] = result;
+    if (b < ROM_SIZE) this.note = result >> 8;
+    else if (b < HIDDEN) mem[b] = result;
     // c is read last, as in the hardware: an instruction can overwrite its own c
     this.pc = result === 0 || result >= 0x8000 ? mem[(pc + 2) & 0xffff] : (pc + 3) & 0xffff;
   }
@@ -59,7 +64,8 @@ export class Machine {
       const end = (line + 1) * LINE_CYCLES, visible = line >= BLANK_LINES;
       while (cycle < end && !waiting) {        // the same as step(), several times faster
         const a = mem[pc], b = mem[(pc + 1) & 0xffff], result = (mem[b] - mem[a]) & 0xffff;
-        if (b >= ROM_SIZE && b < HIDDEN) mem[b] = result;
+        if (b < ROM_SIZE) this.note = result >> 8;
+        else if (b < HIDDEN) mem[b] = result;
         pc = result === 0 || result >= 0x8000 ? mem[(pc + 2) & 0xffff] : (pc + 3) & 0xffff;
         cycle += CYCLES;
         count++;

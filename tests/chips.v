@@ -54,6 +54,15 @@ module hc574(input d1, d2, d3, d4, d5, d6, d7, d8, clk, oe, output q1, q2, q3, q
   reg [7:0] r; initial r = $random; always @(posedge clk) r <= {d1, d2, d3, d4, d5, d6, d7, d8};
   assign `D(14) {q1, q2, q3, q4, q5, q6, q7, q8} = oe ? 8'bz : r;
 endmodule
+module hc377(input clk, e, d0, d1, d2, d3, d4, d5, d6, d7, output q0, q1, q2, q3, q4, q5, q6, q7);
+  reg [7:0] r; initial r = $random; always @(posedge clk) if (!e) r <= {d7, d6, d5, d4, d3, d2, d1, d0};
+  assign `D(14) {q7, q6, q5, q4, q3, q2, q1, q0} = r;
+endmodule
+module hc40103(input cp, mr, te, pl, pe, p0, p1, p2, p3, p4, p5, p6, p7, output tc);
+  reg [7:0] n; initial n = $random; wire [7:0] p = {p7, p6, p5, p4, p3, p2, p1, p0};
+  assign `D(25) tc = !(n == 0 && !te);
+  always @(posedge cp or negedge mr or negedge pl) if (!mr) n <= 255; else if (!pl) n <= p; else if (!pe) n <= p; else if (!te) n <= n - 8'd1;
+endmodule
 module hc595(input ser, srclk, srclr, rclk, oe, output qa, qb, qc, qd, qe, qf, qg, qh, qs);
   reg [7:0] s, r; initial begin s = $random; r = $random; end
   always @(posedge srclk or negedge srclr) if (!srclr) s <= 0; else s <= {s[6:0], ser};

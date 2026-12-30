@@ -1,7 +1,7 @@
 // Runs programs on the list of connections the schematic is drawn from, pin by pin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
+import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
 import { Machine, ROM_SIZE, HIDDEN } from '../emu/machine.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
@@ -131,6 +131,7 @@ test('every pin is listed once, and every net has one source', () => {
   DATA.forEach(n => buses.add(n));
   for (const m of MEMORIES) [...m.address, ...Object.values(m.pins)].forEach(n => used.add(n));
   for (const [n] of MIXER) used.add(n);
+  used.add(AUDIO.net);
   for (const n of [...used, ...OUTPUTS]) assert.ok(sources.has(n) || buses.has(n), `${n} has no source`);
   for (const n of sources.keys()) assert.ok(used.has(n) || buses.has(n), `${n} goes nowhere`);
 });

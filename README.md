@@ -32,7 +32,7 @@ both the CPU, at 54 cycles per instruction, and the pixels: about 1,650 instruct
 
 | Address | Contents |
 |---|---|
-| `0x0000-0x7FFF` | ROM, 64 KB: execution starts at 0; pictures, levels and texts |
+| `0x0000-0x7FFF` | ROM, 64 KB: execution starts at 0; pictures, levels, texts and tunes. Writing to it plays a note |
 | `0x8000-0xBFFF` | RAM, 32 KB: code, from its first word, and variables |
 | `0xC000-0xFBFF` | the picture |
 | `0xFF00-0xFF07` | A, B, FRAME, START, up, down, left, right: 0 or `0x0101`, read-only |
@@ -53,6 +53,13 @@ the ropes are color 8, which is only brightness, so an actor on a rope just look
 A color has 3 bits for the wave (6 phases of the NTSC color, or a constant) and one for more
 brightness. `emu/video.js` lists what the circuit gives on an ideal TV with its tint turned by 10
 degrees.
+
+**Sound.** One voice, a square wave. Writing to the ROM does not change it: the high byte of the result
+is loaded as the note. A note N sounds at 23,550 / (N + 1) Hz, from 92 Hz up, until the next one; 0 is
+silence. High notes are far apart, so they are less in tune. With a 0 in the ROM at `SOUND`, and the
+note negated and in the high byte at `n`, one instruction plays it: `SUBLEQ n, SOUND`. The game does
+that once per frame at most: the effects cover the music, which keeps its place. In the browser it is
+heard after the first key.
 
 **Boot.** The RAM starts with garbage and programs rewrite their own code, so they run from RAM.
 A loop that copies must rewrite itself too, which the ROM cannot do. So the ROM writes a small
@@ -98,7 +105,7 @@ They check the address and enables in every cycle, and all the data written.
 
 ## The rest of the computer
 
-19 more chips and 2 memories: **38 chips in all**. They only exist as the list of connections in
+22 more chips and 2 memories: **41 chips in all**. They only exist as the list of connections in
 `docs/netlist.js`, the same one the schematic is drawn from.
 
 | Chips | Used for |
@@ -108,6 +115,7 @@ They check the address and enables in every cycle, and all the data written.
 | 2 | from a byte to one pixel |
 | 2 | color wave, sync and burst |
 | 1 | buttons |
+| 3 | sound |
 | 5 | gates, also for picking a memory |
 
 The memories are a 64 KB ROM and a 128 KB RAM, of which half is used: 32 KB for the program and 32 KB
@@ -118,8 +126,8 @@ Three flip-flops in a ring give the color wave with 6 different delays, and each
 Resistors add it to the brightness, the sync and the burst.
 
 `tests/board.test.js` simulates every chip with its delay. It runs a program and compares the
-memory and all the pixels of a frame with the emulator. The delays are typical 74HC values at 5 V,
-written from memory: check them against the datasheets, as well as the pins of the 74HC4040. With them:
+memory, all the pixels of a frame and the note with the emulator. The delays are typical 74HC values at 5 V,
+written from memory: check them against the datasheets. With them:
 
 - A ROM of 55 ns works, but with no margin: use one of 45 ns. 70 ns fails.
 - There is almost no margin in the chips either: it works if they are 5% slower, but not 10%. As they may
@@ -127,7 +135,7 @@ written from memory: check them against the datasheets, as well as the pins of t
   chips twice as fast, even a ROM of 70 ns works.
 - With half the oscillator, chips twice as slow work, but that is not a TV picture.
 
-Not simulated: the levels of the video output, and the resistors that take the data bus to 0. The
+Not simulated: the levels of the video and audio outputs, and the resistors that take the data bus to 0. The
 frame sync is 4 lines with no pulses inside, as in many home computers: simpler than the standard.
 
 ## The assembler

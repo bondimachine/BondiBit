@@ -240,3 +240,57 @@ test('fruit disappears without a trace, even behind Wine', () => {
   assert.equal(p.get('fruit'), 2);
   assert.ok(words().every(w => w === 0));
 });
+
+// The notes heard in each of the next n frames, without repeats
+const listen = (p, n, ...buttons) => {
+  const notes = [];
+  for (let i = 0; i < n; i++) { p.frame(...buttons); if (p.m.note !== notes.at(-1)) notes.push(p.m.note); }
+  return notes;
+};
+
+test('each screen has its tune, and loading and the pause are silent', () => {
+  const p = new Player();
+  assert.deepEqual(listen(p, 60).filter(Boolean).slice(0, 3), [44, 44, 29], 'title');
+  p.tap('START'); p.until(STATE.LOADING);
+  while (p.state === STATE.LOADING) { assert.equal(p.m.note, 0); p.frame(); }
+  p.place(11, 11);
+  assert.ok(listen(p, 60).filter(Boolean).length >= 5, 'the music plays');
+  p.tap('START');
+  assert.deepEqual(listen(p, 60), [0]);
+  p.tap('START');
+  assert.ok(listen(p, 30).some(Boolean), 'and goes on');
+});
+
+test('the music of a level repeats', () => {
+  const p = new Player(); p.start(); p.put('lives', 99);
+  const start = p.address('tune_1');
+  let last = p.get('music') & 0xffff, wraps = 0;
+  for (let i = 0; i < 1300; i++) {
+    p.put('bolt_step', 0); p.put('bolt_left', 30000);   // the Bolt waits
+    p.frame();
+    const now = p.get('music') & 0xffff;
+    assert.ok(now >= start && now <= p.address('tune_2'));
+    if (now < last) wraps++;
+    last = now;
+  }
+  assert.equal(p.state, STATE.PLAY);
+  assert.equal(wraps, 2, '64 notes of 9 frames');
+});
+
+test('effects sound over the music, which then goes on', () => {
+  const p = new Player(); p.start(); p.place(11, 11);
+  assert.deepEqual(listen(p, 11, 'A').filter(n => [90, 74, 61, 50, 42].includes(n)), [90, 74, 61, 50, 42], 'jump');
+  p.wait(40);
+  assert.equal(p.get('effect_left'), 0);
+  assert.equal(p.m.note, -p.get('music_note') >> 8 & 255);
+  p.put('wine_x', 13 * 256); p.put('wine_y', 8 * 256);
+  assert.ok(listen(p, 12).includes(26), 'fruit');
+});
+
+test('losing a life stops the music for a tune', () => {
+  const p = new Player(); p.start(); p.place(3, 11);
+  p.until(STATE.HIT);
+  assert.deepEqual(listen(p, 16).filter(Boolean).slice(0, 3), [35, 37, 39]);
+  p.until(STATE.LOADING);
+  assert.equal(p.m.note, 0);
+});
