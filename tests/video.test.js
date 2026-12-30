@@ -13,13 +13,13 @@ test('a word is 4 pixels, the leftmost in its lowest bits', () => {
 });
 
 test('sprites have versions 2 pixels to the right, and mirrored', () => {
-  const art = ['12..............', ...new Array(15).fill('................')].join('\n');
+  const art = ['..12............', ...new Array(15).fill('................')].join('\n');
   const picture = parseGraphics(`sprite S plum olive pink\n${art}`)
     .find(p => p.name === 'S');
-  assert.equal(picture.words.length, 4 * 80);
-  const line = version => picture.words.slice(version * 80, version * 80 + 5).map(w => -w & 0xffff);
+  assert.equal(picture.words.length, 4 * 64);
+  const line = version => picture.words.slice(version * 64, version * 64 + 4).map(w => -w & 0xffff);
   assert.deepEqual([0, 1, 2, 3].map(line), [
-    [0x31, 0, 0, 0, 0], [0x3100, 0, 0, 0, 0], [0, 0, 0, 0x1300, 0], [0, 0, 0, 0, 0x13]]);
+    [0x31, 0, 0, 0], [0x3100, 0, 0, 0], [0, 0, 0x1300, 0], [0, 0, 0, 0x13]]);
 });
 
 test('the CPU never waits for the video', () => {
@@ -30,7 +30,7 @@ test('the CPU never waits for the video', () => {
     m.runFrame();
     return m.count;
   };
-  assert.equal(count(0x9000), Math.ceil(342 * 262 / 54));
+  assert.equal(count(0x9000), Math.ceil(114 * 262 / 54));
   assert.equal(count(SCREEN), count(0x9000));
 });
 
@@ -42,7 +42,7 @@ test('the picture shows the memory as each line is drawn', () => {
     go: MOV #5, ${SCREEN}
     MOV #5, ${SCREEN + 239 * 64}
     end: JMP end
-    n: .word 400`);
+    n: .word 130`);
   const m = new Machine(image); m.pc = PROGRAM;
   const out = new Uint8Array(256 * 240);
   m.runFrame(new Set(), out);

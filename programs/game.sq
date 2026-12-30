@@ -3,8 +3,8 @@
 ; away from the Bolt.
 ; Level 1 follows the first round of Nuts & Milk (Hudson Soft, 1984).
 ;
-; Positions are in 1/16 pixel, so a 16x16 cell is 256 units and a frame at speed 16 moves
-; one pixel. The level grid is 18 wide: the 16 visible columns, plus one on each side that
+; Positions are in 1/16 pixel, so a 16x16 cell is 256 units and a step at speed 32 moves
+; two pixels. There are 30 steps per second. Heights are always whole pixels. The level grid is 18 wide: the 16 visible columns, plus one on each side that
 ; repeats the opposite edge, because Wine can walk off one side and come back on the other.
 
 ; Every button is a bit, the same one in both bytes, and the highest bit switches in each frame
@@ -41,35 +41,35 @@
 .equ STRIDE 18
 .equ GRID_SIZE 306          ; 18 x 17
 .equ CENTER 128
-.equ JUMP_SPEED 56
-.equ SPRING_SPEED 80        ; three cells: enough to catch the ropes, not the bricks
-.equ SPRING_TIME 6          ; frames the spring stays squeezed
-.equ POPUP_TIME 45
-.equ LONG_FALL 9            ; frames at full falling speed that stun: over 4 cells
-.equ STUN_TIME 90
-.equ BONUS_TIME 60           ; frames per 100 points of bonus lost
-.equ GRAVITY 4
-.equ MAX_FALL 64
+.equ JUMP_SPEED 112
+.equ SPRING_SPEED 160       ; three cells: enough to catch the ropes, not the bricks
+.equ SPRING_TIME 3          ; steps the spring stays squeezed
+.equ POPUP_TIME 22
+.equ LONG_FALL 4            ; steps at full falling speed that stun: over 4 cells
+.equ STUN_TIME 45
+.equ BONUS_TIME 30           ; steps per 100 points of bonus lost
+.equ GRAVITY 16
+.equ MAX_FALL 128
 
 ; Notes: the ticks between two changes of the wave, minus 1, negated and in the high byte. There are
-; 47,099 ticks per second.
+; 62,799 ticks per second.
 .equ REST 0
-.equ A3  -106*256
-.equ C4  -89*256
-.equ D4  -79*256
-.equ E4  -70*256
-.equ F4  -66*256
-.equ G4  -59*256
-.equ A4  -53*256
-.equ B4  -47*256
-.equ C5  -44*256
-.equ Cs5 -41*256
-.equ D5  -39*256
-.equ Ds5 -37*256
-.equ E5  -35*256
-.equ F5  -33*256
-.equ G5  -29*256
-.equ A5  -26*256
+.equ A3  -142*256
+.equ C4  -119*256
+.equ D4  -106*256
+.equ E4  -94*256
+.equ F4  -89*256
+.equ G4  -79*256
+.equ A4  -70*256
+.equ B4  -63*256
+.equ C5  -59*256
+.equ Cs5 -56*256
+.equ D5  -52*256
+.equ Ds5 -49*256
+.equ E5  -47*256
+.equ F5  -44*256
+.equ G5  -39*256
+.equ A5  -35*256
 
 ; Game states
 .equ TITLE   0
@@ -83,16 +83,19 @@
         CALL show_title
 
 ; ---------------------------------------------------------------- main loop
-; One step of the game per frame. If a step takes longer than that, the next one starts at once.
-next:   MOV BUTTONS, pad
-        ADD last_frame, pad             ; negative in a new frame
-        JLT pad, step
+; One step of the game every two frames. If a step takes longer than that, the next one starts at once.
+; Only the last bit of the frame number can be read, so a step also calls count_frames at least once
+; per frame, or it would miss two at a time.
+next:   CALL count_frames
+        JGE frames, #2, step
 idle:   JMP next
-step:   ADD #0x8000, last_frame
-        CALL read_buttons
+step:   SUB #2, frames
+        JLE frames, #2, @soon
+        MOV #2, frames                  ; far behind, after drawing a screen: forget it
+@soon:  CALL read_buttons
+        JEQ state, #PLAY, play
         JEQ state, #PAUSED, paused
         CALL play_sound
-        JEQ state, #PLAY, play
         JEQ state, #LOADING, loading
         JEQ state, #HIT, hit
         JEQ state, #CLEARED, cleared
@@ -114,20 +117,23 @@ loading:
         CALL load_row
         JMP next
 
-play:   JGT start_hit, pause
-; Draw first, while the beam is still at the top: Wine on one frame, the Bolt on the next
-        SUB #1, draw_left
-        JGT draw_left, @bolt
-        MOV #2, draw_left
+play:   CALL play_sound
+        JGT start_hit, pause
+; Draw first, while the beam is still at the top. The Bolt goes only every second step
         CALL animate_wine
-        JMP @move
-@bolt:  CALL draw_bolt
-@move:  CALL move_wine
+        SUB #1, draw_left
+        JGT draw_left, @move
+        MOV #2, draw_left
+        CALL count_frames
+        CALL draw_bolt
+@move:  CALL count_frames
+        CALL move_wine
         CALL move_bolt
         CALL check_jump
-        CALL check_cell
+        JGT draw_left, #1, @danger      ; after drawing the Bolt there is less time. Nothing moves over
+        CALL check_cell                 ; a cell in two steps, so none is missed
         JNE state, #PLAY, next
-        CALL check_danger
+@danger: CALL check_danger
         CALL run_bonus
         JMP next
 pause:  MOV #PAUSED, state
@@ -188,10 +194,21 @@ victory:
         CALL draw_still
         JMP next
 
+; pad is negative in a new frame, and always has the 1 of last_frame
+.sub count_frames
+        MOV BUTTONS, pad
+        ADD last_frame, pad
+        JLE pad, @new
+        RET
+@new:   ADD #0x8000, last_frame
+        ADD #0x8000, pad
+        ADD #1, frames
+.endsub
+
 ; ---------------------------------------------------------------- sound
-; Writing to the ROM loads the note. Tunes are pairs of a note and its frames; after the last one,
-; a pair with 0 frames says where to go on. The music keeps its place under the effects, which
-; just end. To start one, aim `music` or `effect` at it and leave 1 frame of the one before.
+; Writing to the ROM loads the note. Tunes are pairs of a note and its steps; after the last one,
+; a pair with 0 steps says where to go on. The music keeps its place under the effects, which
+; just end. To start one, aim `music` or `effect` at it and leave 1 step of the one before.
 .sub play_sound
         SUBLEQ #1, music_left, @music
 @effect: JLE effect_left, @done
@@ -224,11 +241,10 @@ victory:
 .endsub
 
 ; ---------------------------------------------------------------- input
-; In: pad. Out: btn_* = 1 while the button is down, and *_hit = 1 only on the frame it goes down.
+; In: pad. Out: btn_* = 1 while the button is down, and *_hit = 1 only on the step it goes down.
 .sub read_buttons
         NEG btn_a, a_hit
         NEG btn_start, start_hit
-        ADD #0x8000, pad                ; without the frame
 .repeat right, left, down, up, start, b, a
         CLR btn_?
         SUBLEQ #bit_?, pad, @not_?
@@ -242,34 +258,38 @@ victory:
 .endsub
 
 ; ---------------------------------------------------------------- grid
-; In: cx, cy = a point. Out: cell = its type, cell_at = its address, column (-1 to 16), row,
-; and cx, cy = the position inside the cell (0 to 255).
+; In: cx, cy = a point near Wine. Out: cell = its type, look_at = its address, look_column (-1 to 16),
+; look_row, and cx, cy = the position inside the cell (0 to 255).
+; It starts from the last cell it found, which is the same one or the next.
 .sub look
-        MOV #grid, cell_at
-        CLR column
-        CLR row
-        ADD #257, cx                    ; one cell for the left border, +1 because SUBLEQ jumps on <= 0
-.repeat 16, 8, 4, 2, 1
-        SUBLEQ #256*?, cx, @left?
-        ADD #?, column
-        JMP @x?
-@left?: ADD #256*?, cx
-@x?:
-.endrepeat
-        ADD column, cell_at
-        SUB #1, column
-        SUB #1, cx
-        ADD #1, cy
-.repeat 16, 8, 4, 2, 1
-        SUBLEQ #256*?, cy, @above?
-        ADD #STRIDE*?, cell_at
-        ADD #?, row
-        JMP @y?
-@above?: ADD #256*?, cy
-@y?:
-.endrepeat
-        SUB #1, cy
-        LOAD cell_at, cell
+        SUB look_x, cx
+@x:     JLT cx, @left
+        JGE cx, #256, @right
+        SUB look_y, cy
+@y:     JLT cy, @up
+        JGE cy, #256, @down
+        LOAD look_at, cell
+        RET
+@left:  ADD #256, cx
+        SUB #256, look_x
+        SUB #1, look_column
+        SUB #1, look_at
+        JMP @x
+@right: SUB #256, cx
+        ADD #256, look_x
+        ADD #1, look_column
+        ADD #1, look_at
+        JMP @x
+@up:    ADD #256, cy
+        SUB #256, look_y
+        SUB #1, look_row
+        SUB #STRIDE, look_at
+        JMP @y
+@down:  SUB #256, cy
+        ADD #256, look_y
+        ADD #1, look_row
+        ADD #STRIDE, look_at
+        JMP @y
 .endsub
 
 ; Draws the 16x16 picture `picture` at column, row, over whatever was there. No actor may be there:
@@ -466,19 +486,19 @@ victory:
 ; hand over hand along a bridge, or off the side of a rope
 @hand_left:
         MOV #1, moving
-        SUB #16, wine_x
+        SUB #32, wine_x
         MOV #48, edge
         CALL look_side
         JLE wall, @still_on
-        ADD #16, wine_x
+        ADD #32, wine_x
         RET
 @hand_right:
         MOV #1, moving
-        ADD #16, wine_x
+        ADD #32, wine_x
         MOV #207, edge
         CALL look_side
         JLE wall, @still_on
-        SUB #16, wine_x
+        SUB #32, wine_x
         RET
 ; before going up or down, slide to the middle of the column
 @line_up:
@@ -488,21 +508,21 @@ victory:
         JEQ cx, @lined_up
         MOV #1, moving
         JGT cx, @slide_left
-        JGE cx, #-32, @snap
-        ADD #32, wine_x
+        JGE cx, #-64, @snap
+        ADD #64, wine_x
         RET
 @slide_left:
-        JLE cx, #32, @snap
-        SUB #32, wine_x
+        JLE cx, #64, @snap
+        SUB #64, wine_x
         RET
 @snap:  SUB cx, wine_x
 @lined_up:
         JLE btn_up, @go_down
-@go_up: SUB #16, wine_y
+@go_up: SUB #32, wine_y
         MOV #1, moving
         JMP @still_on
 @go_down:
-        ADD #16, wine_y
+        ADD #32, wine_y
         MOV #1, moving
 @still_on:
         MOV wine_x, cx
@@ -529,9 +549,9 @@ victory:
         CLR climbing
 
 ; walk or run, and stop at walls
-@walk:  MOV #16, speed
+@walk:  MOV #32, speed
         JLE btn_b, @slow
-        MOV #24, speed
+        MOV #48, speed
 @slow:  JGT btn_right, @right
         JLE btn_left, @jump
         MOV #1, facing
@@ -564,12 +584,7 @@ victory:
         MOV #MAX_FALL, speed_y
         ADD #1, fall_time
 @drop:  ADD speed_y, wine_y
-        MOV #56, edge
         CALL touch
-        JGT stopped, @done
-        MOV #200, edge
-        CALL touch
-@done:
 ; leaving one side of the screen enters the other
         JGE wine_x, #-CENTER, @not_left
         ADD #4096, wine_x
@@ -602,32 +617,40 @@ victory:
         CALL look
         MOV cell, wall
         JGT wall, @done
-        MOV wine_x, cx
-        ADD edge, cx
-        MOV wine_y, cy
-        ADD #239, cy
-        CALL look
-        MOV cell, wall
+        JLE cy, #56, @done              ; 199 units below: the same cell, or the next one
+        MOV look_at, probe
+        ADD #STRIDE, probe
+        LOAD probe, wall
 @done:
 .endsub
 
-; Lands on, or bumps into, whatever is `edge` units from wine_x.
+; Lands on, or bumps into, whatever is 56 or 200 units from wine_x.
 .sub touch
-        CLR stopped
         MOV wine_x, cx
-        ADD edge, cx
+        ADD #56, cx
         MOV wine_y, cy
-        JLT speed_y, @rising
-        ADD #256, cy
-        CALL look
+        ADD #32, cy
+        JLT speed_y, @look
+        ADD #224, cy
+@look:  CALL look
+        MOV look_at, foot_at
+        CLR stopped                     ; 1 when it is the second foot
+@test:  JLT speed_y, @rising
         JGT cell, @land
-        JNE cell, #ROPE, @done
-        JGT cy, speed_y, @done          ; the top of a rope only holds feet that just crossed it
-        SUB #STRIDE, cell_at
-        LOAD cell_at, cell
-        JEQ cell, #ROPE, @done
+        JNE cell, #ROPE, @other
+        JGT cy, speed_y, @other         ; the top of a rope only holds feet that just crossed it
+        MOV foot_at, probe
+        SUB #STRIDE, probe
+        LOAD probe, cell
+        JNE cell, #ROPE, @land
+@other: JGT stopped, @done
+        MOV #1, stopped
+        JLE cx, #111, @done             ; 144 units to the right: the same cell, or the next one
+        ADD #1, foot_at
+        LOAD foot_at, cell
+        JMP @test
 @land:  SUB cy, wine_y
-        JLE speed_y, #16, @firm         ; just standing or walking
+        JLE speed_y, #32, @firm         ; just standing or walking
         MOV wine_x, cx
         ADD #CENTER, cx
         MOV wine_y, cy
@@ -635,8 +658,8 @@ victory:
         CALL look
         JNE cell, #SPRING, @firm
         MOV #SPRING_TIME, squeezed      ; dropped onto a spring
-        MOV column, spring_column
-        MOV row, spring_row
+        MOV look_column, spring_column
+        MOV look_row, spring_row
         MOV #GFX_SPRING, gone
         MOV #GFX_SQUEEZED, picture
         CALL draw_spring
@@ -646,26 +669,24 @@ victory:
         JLE fall_time, #LONG_FALL, @soft
         MOV #STUN_TIME, stun
 @soft:  CLR fall_time
-        JMP @stop
+        CLR speed_y
+        RET
 @rising:
-        ADD #32, cy
-        CALL look
-        JLE cell, @done
+        JLE cell, @other
         ADD #256, wine_y
         SUB cy, wine_y
-@stop:  CLR speed_y
-        MOV #1, stopped
+        CLR speed_y
 @done:
 .endsub
 
 ; ---------------------------------------------------------------- the Bolt
 ; Walks and climbs cell by cell: bolt_step is the grid offset of the current move (0, +-1 or
-; +-18) and bolt_left the frames left until it completes. Falls and hops use real gravity.
+; +-18) and bolt_left the steps left until it completes. Falls and hops use real gravity.
 .sub move_bolt
         JGT bolt_falling, @fall
         JGT bolt_hop, @hop
         JGT bolt_left, @go
-        CALL look_center                ; row = the player's row
+        CALL look_center                ; look_row = the player's row
         CALL choose_step
         JGT bolt_falling, @fall
         JGT bolt_hop, @hop
@@ -731,7 +752,7 @@ victory:
         CLR bolt_falling
         CLR bolt_left
         RET
-@drown: CALL place_bolt
+@drown: CALL start_bolt
 @done:
 .endsub
 
@@ -748,8 +769,8 @@ victory:
         MOV bolt_y, bolt_floor
         ADD #256, bolt_floor
         RET
-@held:  JEQ row, bolt_row, @level
-        JLT row, bolt_row, @above
+@held:  JEQ look_row, bolt_row, @level
+        JLT look_row, bolt_row, @above
 ; the player is lower: take a rope down, unless it is only a bridge
         JNE below, #ROPE, @across
         ADD #STRIDE, probe
@@ -847,7 +868,9 @@ victory:
         RET
 @lose:  CALL lose_life
         RET
-@fruit: STORE #EMPTY, cell_at
+@fruit: STORE #EMPTY, look_at
+        MOV look_column, column
+        MOV look_row, row
         MOV #sfx_fruit, effect
         MOV #1, effect_left
         MOV #pictures-BANANA, probe
@@ -910,7 +933,7 @@ victory:
         CALL times_256
         MOV units, pair_y
         CALL draw_pair
-        MOV #90, timer
+        MOV #45, timer
         MOV #text_clear, src
         MOV #SCREEN+2*10, dst
         CALL print
@@ -975,9 +998,8 @@ victory:
         MOV #HIT, state
         CALL be_quiet
         MOV #tune_hit, music
-        MOV #60, timer
-        MOV #bolt_box, slot             ; or its colors would mix with Wine's
-        CALL hide_box
+        MOV #30, timer
+        CALL hide_bolt                  ; or its colors would mix with Wine's
         MOV #SPR_WINE_HIT, sprite
         CALL draw_wine
 .endsub
@@ -1071,8 +1093,8 @@ victory:
         SUB bolt_left, probe
         JLE probe, @bolt
         MOV #SPR_BOLT_B, sprite
-@bolt:  MOV #bolt_box, slot
-        CALL draw_actor
+@bolt:  CALL place_bolt
+        CALL swap_bolt
 .endsub
 
 ; Wine and the Bottle side by side at pair_x, pair_y.
@@ -1081,12 +1103,12 @@ victory:
         MOV pair_y, y
         CLR flip
         MOV #SPR_WINE_STAND, sprite
-        MOV #wine_box, slot
-        CALL draw_actor
+        CALL place_wine
+        CALL swap_wine
         MOV pair_x, x
         ADD #320, x
         MOV pair_y, y
-        MOV #SPR_BOTTLE+80, sprite      ; mirrored
+        MOV #SPR_BOTTLE+64, sprite      ; mirrored
         MOV #bottle_box, slot
         CALL draw_still
 .endsub
@@ -1097,52 +1119,103 @@ victory:
         JLE squeezed, @up
         ADD #96, y                      ; ride the spring down
 @up:    MOV facing, flip
-        MOV #wine_box, slot
-        CALL draw_actor
+        CALL place_wine
+        CALL swap_wine
 .endsub
 
-; Draws the 16x16 picture `sprite` at x, y. `slot` points to two variables: where this actor was last
-; drawn, and with what picture. Drawing is subtracting the picture from the screen, so adding it
-; again leaves what was behind, whatever it was and in any order. An actor over the scenery shows
-; the sum of both colors: ropes are gray, 8, which only makes the actor brighter.
-.sub draw_still                         ; for the pictures that only go every 4 pixels
-        MOV #1, still
-        CALL draw_actor
-        CLR still
-.endsub
-
-.sub draw_actor
-        MOV #SCREEN-4-4*256, box         ; as x and y are taken from -256
+; Finds `box`, the word of the screen for x, y, and `picture`, the version of `sprite` to draw there.
+; It starts from the column of words where that actor was, as it rarely moves over one at a time.
+; Drawing is subtracting the picture from the screen, so adding it again leaves what was behind,
+; whatever it was and in any order. An actor over the scenery shows the sum of both colors: ropes are
+; gray, 8, which only makes the actor brighter.
+.repeat wine, bolt, still
+.sub place_?
         MOV x, units
-        ADD #257, units
-.repeat 4096, 2048, 1024, 512, 256, 128, 64
-        SUBLEQ #?, units, @left?
-        ADD #?/64, box
-        JMP @x?
-@left?: ADD #?, units
-@x?:
-.endrepeat
+        SUB ?_edge_x, units
+@near:  JLT units, @left
+        JGE units, #64, @right
         MOV sprite, picture
-        JGT still, @aligned
-        JLE units, #32, @even
-        ADD #80, picture                ; 2 pixels to the right
-@even:  JLE flip, @aligned
-        ADD #160, picture
-@aligned:
-        MOV y, units
-        ADD #257, units
-.repeat 4096, 2048, 1024, 512, 256, 128, 64, 32, 16
-        SUBLEQ #?, units, @above?
-        ADD #?*4, box
-        JMP @y?
-@above?: ADD #?, units
-@y?:
+        JLT units, #32, @even
+        ADD #64, picture                ; 2 pixels to the right
+@even:  JLE flip, @line
+        ADD #128, picture
+@line:  MOV y, box                      ; a line, 16 units, is 64 words
+        ADD box, box
+        ADD box, box
+        ADD ?_edge_at, box
+        RET
+@left:  ADD #64, units
+        SUB #64, ?_edge_x
+        SUB #1, ?_edge_at
+        JMP @near
+@right: SUB #64, units
+        ADD #64, ?_edge_x
+        ADD #1, ?_edge_at
+        JMP @near
+.endsub
 .endrepeat
+
+; The pictures that stay still, 16 pixels wide, only go every 4 pixels. `slot` points to two
+; variables: where it was last drawn, and with what picture.
+.sub draw_still
+        SUB #32, x
+        CLR flip
+        CALL place_still
+        MOV sprite, picture
         CALL swap_box
 .endsub
 
-; Takes away what `slot` says and draws `picture`, of 5 words by 16 lines, at `box`. Each line is
-; done in one go, so the actor is never missing from the screen.
+; Takes an actor away and draws `picture`, of 4 words by 16 lines, at `box`. Both are lists with an
+; instruction for each word, done in pairs, so the actor is never missing from the screen.
+; The lists take turns. What one drew last is what it must erase now, so it only moves on to the
+; erasers. The other one moves to the new picture and place.
+; The Bolt has two empty lines
+.equ WORDS_wine 0..63
+.equ WORDS_bolt 0..31, 36..43, 48..63
+.repeat wine, bolt
+.sub swap_?
+        JNE box, ?_box, @go
+        JNE picture, ?_box+1, @go
+        RET
+@go:    MOV box, ?_box
+        MOV picture, ?_box+1
+        JGT ?_turn, @odd
+        MOV #1, ?_turn
+        MOV ?_src_b, from
+        SUB picture, from
+        MOV ?_dst_b, back
+        SUB box, back
+        MOV picture, ?_src_b
+        MOV box, ?_dst_b
+        ADD #ERASERS-GLYPHS, ?_src_a
+.repeat WORDS_?
+        ADD #ERASERS-GLYPHS, @a??
+        SUB from, @b??
+        SUB back, @b??+1
+.endrepeat
+        JMP @draw
+@odd:   CLR ?_turn
+        MOV ?_src_a, from
+        SUB picture, from
+        MOV ?_dst_a, back
+        SUB box, back
+        MOV picture, ?_src_a
+        MOV box, ?_dst_a
+        ADD #ERASERS-GLYPHS, ?_src_b
+.repeat WORDS_?
+        ADD #ERASERS-GLYPHS, @b??
+        SUB from, @a??
+        SUB back, @a??+1
+.endrepeat
+@draw:
+.repeat WORDS_?
+@a??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+@b??: SUBLEQ SPR_NOTHING+??, SCREEN+??+??/4*60
+.endrepeat
+.endsub
+.endrepeat
+
+; The same for the pictures that stay still: slower, and with less code.
 .sub swap_box
         LOAD slot, old_box
         STORE box, slot
@@ -1157,7 +1230,7 @@ victory:
         SUB gone, from
         MOV erase_dst, back
         SUB old_box, back
-.repeat 0, 1, 2, 3, 4
+.repeat 0, 1, 2, 3
         SUB from, @erase?
         SUB back, @erase?+1
 .endrepeat
@@ -1165,25 +1238,25 @@ victory:
         SUB picture, from
         MOV draw_dst, back
         SUB box, back
-.repeat 0, 1, 2, 3, 4
+.repeat 0, 1, 2, 3
         SUB from, @draw?
         SUB back, @draw?+1
 .endrepeat
         MOV gone, erase_src             ; where the pointers will be at the end
-        ADD #80, erase_src
+        ADD #64, erase_src
         MOV old_box, erase_dst
         ADD #16*LINE, erase_dst
         MOV picture, draw_src
-        ADD #80, draw_src
+        ADD #64, draw_src
         MOV box, draw_dst
         ADD #16*LINE, draw_dst
         MOV #16, rows
 @row:
-.repeat 0, 1, 2, 3, 4
+.repeat 0, 1, 2, 3
 @erase?: SUBLEQ ?, SCREEN+?
 @draw?: SUBLEQ ?, SCREEN+?
-        ADD #5, @erase?
-        ADD #5, @draw?
+        ADD #4, @erase?
+        ADD #4, @draw?
         ADD #LINE, @erase?+1
         ADD #LINE, @draw?+1
 .endrepeat
@@ -1192,15 +1265,23 @@ victory:
 @done:
 .endsub
 
-; Takes the actor of `slot` off the screen.
+; Takes the picture of `slot` off the screen.
 .sub hide_box
         MOV #SCREEN, box
         MOV #SPR_NOTHING, picture
         CALL swap_box
 .endsub
 
+.sub hide_bolt
+        MOV #SCREEN, box
+        MOV #SPR_NOTHING, picture
+        CALL swap_bolt
+.endsub
+
 .sub hide_actors
-.repeat wine, bolt, popup, bottle
+        CALL hide_bolt
+        CALL swap_wine
+.repeat popup, bottle
         MOV #?_box, slot
         CALL hide_box
 .endrepeat
@@ -1336,8 +1417,8 @@ victory:
         MOV #2752, y
         MOV #1, flip
         MOV #SPR_BOLT_A, sprite
-        MOV #bolt_box, slot
-        CALL draw_actor
+        CALL place_bolt
+        CALL swap_bolt
 .endsub
 
 ; End screen with the message at src and the final score
@@ -1358,9 +1439,9 @@ victory:
 .endsub
 
 ; ---------------------------------------------------------------- levels
-; A level is: picture of its bricks, Bolt speed, frames per cell (256 / speed), frames
+; A level is: picture of its bricks, Bolt speed, steps per cell (256 / speed), steps
 ; from a cell to the edge of a gap (160 / speed), take-off speed for a hop, and the cells.
-; A hop crosses 192 units, so it lasts n = 192 / speed frames and takes off at 2 * (n + 1).
+; A hop crosses 192 units in n = 192 / speed steps. The last one is on the ground, so it takes off at 8 * n.
 .sub begin_level
         MOV #LOADING, state
         CALL be_quiet
@@ -1488,10 +1569,10 @@ victory:
         CLR draw_left
         CLR fall_time
         MOV #1, grounded
-        CALL place_bolt
+        CALL start_bolt
 .endsub
 
-.sub place_bolt
+.sub start_bolt
         MOV bolt_start_column, units
         CALL times_256
         MOV units, bolt_x
@@ -1539,89 +1620,89 @@ SOUND: .word 0                          ; any 0 in the ROM
 silence: .word REST, 30000, silence, 0
 tune_1:
 .repeat C4, G4, C5, E5, D5, C5, G4, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat F4, A4, C5, F5, E5, D5, C5, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat G4, B4, D5, G5, F5, D5, B4, G4
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat C4, E4, G4, C5, E5, REST, C5, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat A3, E4, A4, C5, E5, C5, A4, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat D4, A4, D5, F5, E5, D5, A4, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat G4, B4, D5, F5, E5, D5, C5, B4
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
 .repeat C5, REST, G4, REST, C5, REST, REST, REST
-        .word ?, 8, REST, 1
+        .word ?, 4, REST, 1
 .endrepeat
         .word tune_1, 0
 tune_2:
 .repeat A4, C5, E5, C5, A4, C5, E5, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat G4, B4, D5, B4, G4, B4, D5, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat F4, A4, C5, A4, F4, A4, C5, E5
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat E4, B4, E5, B4, D5, REST, B4, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat A4, C5, E5, C5, A4, C5, E5, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat G4, B4, D5, G5, D5, B4, G4, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat F4, A4, D5, F5, E5, D5, C5, B4
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
 .repeat A4, REST, E4, REST, A4, REST, REST, REST
-        .word ?, 7, REST, 1
+        .word ?, 3, REST, 1
 .endrepeat
         .word tune_2, 0
 tune_title:
-        .word C5, 8, REST, 1, C5, 8, REST, 1, G5, 17, REST, 1, E5, 8, REST, 1, F5, 8, REST, 1, D5, 8, REST, 1, B4, 8, REST, 1, C5, 26
+        .word C5, 4, REST, 1, C5, 4, REST, 1, G5, 9, REST, 1, E5, 4, REST, 1, F5, 4, REST, 1, D5, 4, REST, 1, B4, 4, REST, 1, C5, 13
         .word silence, 0
 tune_hit:
-        .word E5, 5, Ds5, 5, D5, 5, Cs5, 5, C5, 8, REST, 3, G4, 8, REST, 2, C4, 14
+        .word E5, 3, Ds5, 3, D5, 3, Cs5, 3, C5, 4, REST, 2, G4, 4, REST, 1, C4, 7
         .word silence, 0
 tune_clear:
-        .word G4, 6, C5, 6, E5, 6, G5, 10, REST, 2, E5, 6, G5, 24
+        .word G4, 3, C5, 3, E5, 3, G5, 5, REST, 1, E5, 3, G5, 12
         .word silence, 0
 tune_over:
-        .word C5, 14, REST, 2, G4, 14, REST, 2, E4, 14, REST, 2, F4, 8, E4, 8, D4, 8, C4, 36
+        .word C5, 7, REST, 1, G4, 7, REST, 1, E4, 7, REST, 1, F4, 4, E4, 4, D4, 4, C4, 18
         .word silence, 0
 tune_win:
-        .word C5, 7, REST, 1, C5, 7, REST, 1, C5, 7, REST, 1, C5, 22, REST, 2, A4, 22, REST, 2, B4, 22, REST, 2, C5, 14, REST, 2, B4, 7, REST, 1, C5, 44
+        .word C5, 4, REST, 1, C5, 4, REST, 1, C5, 4, REST, 1, C5, 11, REST, 1, A4, 11, REST, 1, B4, 11, REST, 1, C5, 7, REST, 1, B4, 4, REST, 1, C5, 22
         .word silence, 0
 sfx_jump:
-        .word -90*256, 2, -74*256, 2, -61*256, 2, -50*256, 2, -42*256, 2
+        .word -120*256, 1, -99*256, 1, -82*256, 1, -67*256, 1, -56*256, 1
         .word 0, 0
 sfx_spring:
-        .word -120*256, 2, -84*256, 2, -59*256, 2, -42*256, 2, -30*256, 2, -22*256, 3
+        .word -160*256, 1, -112*256, 1, -79*256, 1, -56*256, 1, -40*256, 1, -30*256, 2
         .word 0, 0
 sfx_fruit:
-        .word E5, 4, A5, 9
+        .word E5, 2, A5, 5
         .word 0, 0
 sfx_door:
-        .word C5, 4, E5, 4, G5, 4, -21*256, 10
+        .word C5, 2, E5, 2, G5, 2, -28*256, 5
         .word 0, 0
 sfx_points:
-        .word -29*256, 4, -21*256, 4, -17*256, 8
+        .word -39*256, 2, -28*256, 2, -23*256, 4
         .word 0, 0
 
 ; Round 1 of Nuts & Milk, cell by cell
-level_1: .word GFX_BRICK, 8, 32, 20, 50
+level_1: .word GFX_BRICK, 16, 16, 10, 96
 .cells "................"
 .cells "................"
 .cells "...D............"
@@ -1637,7 +1718,7 @@ level_1: .word GFX_BRICK, 8, 32, 20, 50
 .cells "................"
 .cells "~~~~~~~~~~~~~~~~"
 
-level_2: .word GFX_PINK, 16, 16, 10, 26
+level_2: .word GFX_PINK, 32, 8, 5, 48
 .cells "................"
 .cells "................"
 .cells ".D..o.....o....b"
@@ -1696,6 +1777,7 @@ timer: .word 0
 ; 0x8000 if the last frame seen had the highest bit, plus 1: no test then falls on 0 or 0x8000
 last_frame: .word 1
 pad: .word 0
+frames: .word 0                         ; not yet used by a step
 music: .word 0                          ; the next pair
 music_left: .word 0
 music_note: .word 0
@@ -1759,6 +1841,12 @@ cx: .word 0
 cy: .word 0
 cell: .word 0
 cell_at: .word 0
+foot_at: .word 0
+look_at: .word grid+STRIDE+1            ; the last cell that `look` found
+look_x: .word 0
+look_y: .word 256
+look_column: .word 0
+look_row: .word 1
 column: .word 0
 row: .word 0
 edge: .word 0
@@ -1778,7 +1866,6 @@ x: .word 0
 y: .word 0
 flip: .word 0
 units: .word 0
-still: .word 0
 char: .word 0
 rows: .word 0
 box: .word 0                            ; where actors are drawn
@@ -1788,6 +1875,20 @@ wine_box: .word SCREEN, SPR_NOTHING
 bolt_box: .word SCREEN, SPR_NOTHING
 popup_box: .word SCREEN, SPR_NOTHING    ; the 200 points, or the heart
 bottle_box: .word SCREEN, SPR_NOTHING
+; Where each actor's column of words starts, as x, and its word in the first line. Actors are 12
+; pixels wide, from their pixel 2
+.repeat wine, bolt, still
+?_edge_x: .word -32
+?_edge_at: .word SCREEN
+.endrepeat
+; The two lists of each actor: what they point to, and whose turn it is
+.repeat wine, bolt
+?_turn: .word 0
+?_src_a: .word SPR_NOTHING
+?_src_b: .word SPR_NOTHING
+?_dst_a: .word SCREEN
+?_dst_b: .word SCREEN
+.endrepeat
 back: .word 0                           ; how far back to move the pointers of a drawing loop
 from: .word 0
 cell_dst: .word SCREEN                    ; where those pointers are now

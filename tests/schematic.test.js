@@ -1,7 +1,7 @@
 // Runs programs on the list of connections the schematic is drawn from, pin by pin.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, HC_IS_ENOUGH, part, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
+import { PACKAGES, CHIPS, VIDEO, MEMORIES, MIXER, AUDIO, READERS, part, VIDEO_INPUTS, INPUTS, OUTPUTS, DATA } from '../docs/netlist.js';
 import { Machine, ROM_SIZE, HIDDEN } from '../emu/machine.js';
 import { assemble } from '../emu/asm.js';
 import { buildRom } from '../emu/rom.js';
@@ -40,7 +40,7 @@ const FORCE = { // set and clear, which do not wait for the clock
 class Board {
   constructor(image) {
     this.mem = Uint8Array.from({ length: 0x20000 }, (_, i) => image[i >> 1] >> (i & 1) * 8);
-    this.nets = { VCC: true, GND: false, CLK: false, RST_N: false, SLOT_N: true, BELOW_N: true };
+    this.nets = { VCC: true, GND: false, CLK: false, RST_N: false, R0_N: true, R1_N: true, BELOW_N: true };
     this.parts = CHIPS.flatMap(({ ref, type, nets }) => {
       const { gate, in: inputs } = PACKAGES[type];
       if (gate) return nets.map(u => ({ ref, out: i => [GATES[gate](...i)], from: u.slice(0, -1), to: u.slice(-1) }));
@@ -54,7 +54,8 @@ class Board {
   propagate() {
     for (let pass = 0; ; pass++) {
       assert.ok(pass < 60, 'the circuit does not settle');
-      const next = { VCC: true, GND: false, CLK: this.nets.CLK, RST_N: this.nets.RST_N, SLOT_N: true, BELOW_N: true };
+      const next = { VCC: true, GND: false, CLK: this.nets.CLK, RST_N: this.nets.RST_N, R0_N: true, R1_N: true, BELOW_N: true,
+        RAM_WE_N: this.nets.CLK || !this.nets.WRITE };   // a gate of the video does it, with its steps
       const drive = (net, value, ref) => {
         if (net === null || value === undefined) return;
         if (net in next && next[net] !== value) this.clash = `${net} is driven twice, also by ${ref}`;
@@ -136,9 +137,12 @@ test('every pin is listed once, and every net has one source', () => {
   for (const n of sources.keys()) assert.ok(used.has(n) || buses.has(n), `${n} goes nowhere`);
 });
 
-test('every chip has a part', () => {
-  for (const { ref, type } of [...CHIPS, ...VIDEO]) assert.ok(part(ref, type), `${ref} has no faster part`);
-  assert.ok(HC_IS_ENOUGH.every(ref => [...CHIPS, ...VIDEO].some(c => c.ref === ref)));
+test('the chips that read the memories are HCT, and the rest HC', () => {
+  for (const { ref, type, nets } of [...CHIPS, ...VIDEO]) {
+    const p = PACKAGES[type], reads = !p.units && nets.slice(0, p.in.length).includes('D0') && ref !== 'U41';
+    assert.equal(part(ref, type).startsWith('74HCT'), reads, ref);
+    assert.equal(READERS.includes(ref), reads, ref);
+  }
 });
 
 test('the schematic runs random memory as the emulator does', () => {

@@ -116,7 +116,7 @@ test('a frame ends when its time is over', () => {
   const m = new Machine(assemble('loop: JMP loop').image);
   m.pc = PROGRAM;
   m.runFrame();
-  assert.equal(m.count, Math.ceil(342 * 262 / 54));
+  assert.equal(m.count, Math.ceil(114 * 262 / 54));
   assert.ok(m.overran);
 });
 

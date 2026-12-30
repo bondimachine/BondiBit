@@ -3,9 +3,9 @@
 
 export const WIDTH = 256, HEIGHT = 240, SCREEN = 0xc000;
 
-// The clock of the CPU is also the clock of the pixels, 5.37 MHz (NTSC color x 3 / 2). A line is
-// exactly 228 waves of color, so the edges of the colors do not crawl.
-export const LINE_CYCLES = 342;
+// A line is exactly 228 waves of the NTSC color, so the edges of the colors do not crawl. Two pixels
+// are a wave, and a cycle of the CPU, at 1.79 MHz, is two.
+export const LINE_WAVES = 228, LINE_CYCLES = LINE_WAVES / 2;
 export const BLANK_LINES = 22;       // before the first visible line
 export const LINES = BLANK_LINES + HEIGHT;
 

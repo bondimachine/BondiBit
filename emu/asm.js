@@ -170,19 +170,27 @@ export function assemble(source, files = {}) {
     },
   };
 
-  // .repeat a, b, c ... .endrepeat assembles its lines once per value, with ? replaced by it
-  let values = null, body = [];
-  source.split('\n').forEach((raw, i) => {
-    line = i + 1;
-    const repeat = raw.match(/^\s*\.repeat\s+([^;]+)/);
-    if (repeat) { values = repeat[1].split(',').map(v => v.trim()); body = []; return; }
-    if (/^\s*\.endrepeat/.test(raw)) {
-      for (const v of values) for (const [at, text] of body) { line = at; assembleLine(text.replaceAll('?', v)); }
-      values = null;
-    } else if (values) body.push([line, raw]);
-    else assembleLine(raw);
-  });
-  if (values) fail('.repeat without .endrepeat');
+  // .repeat a, b, c ... .endrepeat assembles its lines once per value, with ? replaced by it. Values
+  // can also be like 0..63, or the name of a list. In a .repeat inside another one, ?? is its own value.
+  const block = lines => {
+    for (let i = 0; i < lines.length; i++) {
+      const [at, raw] = lines[i], repeat = raw.match(/^\s*\.repeat\s+([^;]+)/);
+      line = at;
+      if (!repeat) { assembleLine(raw); continue; }
+      const body = [];
+      for (let depth = 1; ; body.push(lines[i])) {
+        if (++i === lines.length) fail('.repeat without .endrepeat');
+        if (/^\s*\.repeat\s/.test(lines[i][1])) depth++;
+        if (/^\s*\.endrepeat/.test(lines[i][1]) && --depth === 0) break;
+      }
+      const list = repeat[1].trim(), values = (equs.get(list) ?? list).split(',').flatMap(v => {
+        const [, from, to] = v.match(/^\s*(\d+)\.\.(\d+)\s*$/) ?? [];
+        return to ? Array.from({ length: to - from + 1 }, (_, k) => Number(from) + k) : v.trim();
+      });
+      for (const v of values) block(body.map(([n, text]) => [n, text.replace(/\?+/g, q => (q.length > 1 ? q.slice(1) : v))]));
+    }
+  };
+  block(source.split('\n').map((raw, i) => [i + 1, raw]));
 
   function assembleLine(raw) {
     let s = raw.replace(/;(?=(?:[^"]*"[^"]*")*[^"]*$).*/, '').trim();
@@ -227,9 +235,9 @@ export function assemble(source, files = {}) {
 //   tile NAME colors           8x8 pixels
 //   cell NAME colors           any multiple of 16x16, stored one 16x16 cell after the other
 //   cell NAME colors = OTHER   the same pixels as OTHER
-//   sprite NAME colors         16x16, in lines of 5 words: as is, 2 pixels to the right, and
-//                              both again mirrored
-//   still NAME colors          a sprite without the versions moved to the right
+//   sprite NAME colors         16x16, with the first and last 2 columns empty. Four versions, from its
+//                              pixel 2: as is, 2 pixels to the right, and both again mirrored
+//   still NAME colors          16x16: as is, and mirrored
 // Returns [{ name, words }], with all the glyphs from the space to Z first, as GLYPHS. ERASERS goes at
 // the end: all of them again, not negated, as subtracting one of those undoes the drawing.
 export function parseGraphics(text) {
@@ -263,6 +271,7 @@ export function parseGraphics(text) {
     if (!width || width % size || height % size || art.some(r => r.length !== width)
       || (kind !== 'cell' && (width !== size || height !== size))) fail(at, `${name} has a wrong size`);
     const rows = art.map(row => [...row].map(p => colors['.123'.indexOf(p)]));
+    if (kind === 'sprite' && rows.some(row => row[0] || row[1] || row[14] || row[15])) fail(at, `${name} is over 12 pixels wide`);
     const words = [];
     if (kind === 'tile' || kind === 'cell') {
       for (let y = 0; y < height; y += size) for (let x = 0; x < width; x += size)
@@ -270,8 +279,8 @@ export function parseGraphics(text) {
     } else {
       for (const mirrored of [false, true]) for (const shift of kind === 'still' ? [0] : [0, 2])
         for (const row of rows) {
-          const line = [0, 0, 0, 0, ...(mirrored ? row.toReversed() : row), 0, 0, 0, 0];
-          words.push(...pack(line.slice(4 - shift, 24 - shift)));
+          const line = [...(mirrored ? row.toReversed() : row), 0, 0], from = kind === 'still' ? 0 : 2 - shift;
+          words.push(...pack(line.slice(from, from + 16)));
         }
     }
     pictures.push({ name, words });

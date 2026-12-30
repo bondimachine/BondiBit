@@ -17,15 +17,16 @@ module tb;
   initial begin
     i = $value$plusargs("half=%f", half); i = $value$plusargs("stop=%d", stop); i = $value$plusargs("limit=%d", limit);
     $readmemh("rom.hex", u.ROM.m); $readmemh("ram.hex", u.RAM.m);
-    #200 power_n = 1; repeat (12) @(posedge master); #3 rst_n = 1;
+    #200 power_n = 1; repeat (48) @(posedge master); #3 rst_n = 1;
     for (i = 0; i < limit && !(fetch && word === stop[15:0]); i = i + 1) begin @(negedge u.CLK); #(half * 3.8); end
     log = $fopen("log.txt", "w");
     $fwrite(log, "%0d\n", i);
     $writememh("ram.out", u.RAM.m);
-    @(posedge u.BELOW); @(negedge u.CLK); starts = 0; flips = 0;
+    @(posedge u.BELOW); repeat (4) @(posedge u.R0); starts = 0; flips = 0;
     // Each pixel clock of a frame: color, sync, time of the burst, and blank
-    for (i = 0; i < 342 * 262; i = i + 1) begin
-      $fwrite(log, "%h%b%b%b\n", {u.P3, u.P2, u.P1, u.P0}, u.CSYNC_N, u.H8_N | !u.H4 | !u.H5, u.BLANK); @(negedge u.CLK); end
+    for (i = 0; i < 456 * 262; i = i + 1) begin
+      @(u.R2); #(half * 1.5);
+      $fwrite(log, "%h%b%b%b\n", {u.P3, u.P2, u.P1, u.P0}, u.CSYNC_N, !(u.H8 & !u.H7 & u.H6 & u.H5), u.BLANK); end
     $fwrite(log, "%0d\n%0d\n", starts, flips);
     // The wave of each color, in twelfths of a wave ahead of the ring, or its level
     for (c = 0; c < 8; c = c + 1) begin

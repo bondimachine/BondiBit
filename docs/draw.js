@@ -64,8 +64,8 @@ line([[1000, 607], [1000, 627]], 'wire both');
 // ---------------------------------------------------------------- chips
 text(40, 780, '2. The video and the sound', 'head');
 const v = 820;
-block(40, v, 190, 100, 'Clocks', ['U20, U21', 'MASTER: 21.477 MHz', 'pixels and CPU: / 4', 'color: / 6']);
-block(40, v + 170, 190, 84, 'Beam counters', ['U22-U24', '342 pixels a line', '262 lines a frame']);
+block(40, v, 190, 100, 'Clocks', ['U20, U21', 'MASTER: 21.477 MHz', 'color: / 6, two pixels', 'CPU: / 12, 1.79 MHz']);
+block(40, v + 170, 190, 84, 'Beam counters', ['U22-U24', '228 waves a line', '262 lines a frame']);
 block(300, v + 170, 190, 84, 'Address switch', ['U25-U28: 4 x 74HC157', 'beam, or CPU']);
 block(560, v + 170, 170, 84, 'RAM', ['U40', 'program and picture']);
 block(790, v + 170, 190, 84, 'Two pixels, then one', ['U29: 74HC574', 'U30: 74HC157']);
@@ -89,8 +89,8 @@ block(790, v + 410, 190, 70, 'Divide by 2', ['U43: 74HC74', 'a square wave']);
 block(1330, v + 410, 230, 70, 'Audio', ['a separate output']);
 line([[188, v + 445], [294, v + 445]], 'thick arrow'); text(188, v + 435, 'data, from the CPU', 'small');
 line([[490, v + 445], [554, v + 445]], 'thick arrow'); line([[730, v + 445], [784, v + 445]], 'wire arrow'); line([[980, v + 445], [1324, v + 445]], 'wire arrow');
-line([[90, v + 254], [90, v + 510], [645, v + 510], [645, v + 486]], 'wire arrow'); text(300, v + 504, 'H6: 3 ticks per line', 'small');
-text(40, v + 552, 'The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.', 'note');
+line([[90, v + 254], [90, v + 510], [645, v + 510], [645, v + 486]], 'wire arrow'); text(300, v + 504, 'H6: 4 ticks per line', 'small');
+text(40, v + 552, 'The video reads the RAM twice in each clock of the CPU, for a third of a wave of color. The CPU uses it in between, so it never waits.', 'note');
 
 const TOP = 1430;
 text(40, TOP, '3. Every connection', 'head');

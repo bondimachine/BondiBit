@@ -90,14 +90,14 @@ describe('the CPU', { skip, concurrency: true }, () => {
     test(`Bolts & Wine plays exactly as in the emulator from frame ${frames}`, async () => {
       const p = new Player();
       p.start();
-      for (let f = 0; f < frames; f++) p.frame(...play(f));
+      for (let f = 0; f < frames; f += 2) p.step(...play(f));
       assert.equal(p.state, STATE.PLAY);
       const image = p.m.mem.slice();
-      const x = p.get('wine_x');
-      image.set([0, 0, p.m.idle]); // in the ROM: go straight to the main loop
+      const place = mem => ['wine_x', 'wine_y'].map(n => mem[p.address(n)]), before = place(image);
+      image.set([0, 0, p.address('next')]); // in the ROM: go straight to the main loop
       const { m } = await compare(`game${frames}`, image, 20000, 2500, f => new Set(play(f)));
       assert.equal(m.mem[p.address('state')], STATE.PLAY);
-      assert.notEqual(m.mem[p.address('wine_x')], x, 'Wine moved');
+      assert.notDeepEqual(place(m.mem), before, 'Wine moved');
     });
   }
 });

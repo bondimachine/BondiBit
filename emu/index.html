@@ -77,12 +77,12 @@ try {
   };
 
   const held = new Set();
-  const tapped = new Set();   // so a press shorter than a frame is not lost
+  const tapped = new Map();   // frames left: the game reads the buttons every 2 or 3, and must see a short press
   addEventListener('keydown', e => {
     const button = KEYS[e.code];
     if (!button || e.metaKey || e.ctrlKey || e.altKey) return;
     e.preventDefault();
-    if (!e.repeat) { held.add(button); tapped.add(button); }
+    if (!e.repeat) { held.add(button); tapped.set(button, 3); }
   });
   addEventListener('keyup', e => { held.delete(KEYS[e.code]); });
   addEventListener('blur', () => held.clear());
@@ -93,15 +93,15 @@ try {
     previous = now;
     let ran = false;
     for (; owed >= 1; owed--) {
-      machine.runFrame(new Set([...held, ...tapped]), pixels);
-      tapped.clear();
+      machine.runFrame(new Set([...held, ...tapped.keys()]), pixels);
+      for (const [button, left] of tapped) if (left > 1) tapped.set(button, left - 1); else tapped.delete(button);
       play(machine.note);
       used += Math.min(machine.used, FRAME_CYCLES);
       ran = true;
       if (++frames % 30 === 0) {
         const share = Math.round(used / 30 / FRAME_CYCLES * 100);
         el('stats').textContent = `${instructions} SUBLEQ instructions in memory · ` +
-          `CPU ${share}% busy at 5.37 MHz`;
+          `CPU ${share}% busy at 1.79 MHz`;
         used = 0;
       }
     }

@@ -21,36 +21,36 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="44" y="692" class="bus" text-anchor="start">Data bus: D0-D7</text>
 <rect x="80" y="210" width="200" height="80" rx="3" class="chip"/>
 <text x="180" y="232" class="name" text-anchor="middle">Program counter</text>
-<text x="180" y="250" class="small" text-anchor="middle">U1, U2: 2 x 74AHC595</text>
+<text x="180" y="250" class="small" text-anchor="middle">U1, U2: 2 x 74HC595</text>
 <rect x="340" y="210" width="200" height="80" rx="3" class="chip"/>
 <text x="440" y="232" class="name" text-anchor="middle">Target address</text>
-<text x="440" y="250" class="small" text-anchor="middle">U5, U6: 2 x 74ACT574</text>
+<text x="440" y="250" class="small" text-anchor="middle">U5, U6: 2 x 74HCT574</text>
 <text x="440" y="266" class="small" text-anchor="middle">holds a, then b</text>
 <rect x="640" y="210" width="180" height="80" rx="3" class="chip"/>
 <text x="730" y="232" class="name" text-anchor="middle">Next PC bit, jump</text>
-<text x="730" y="250" class="small" text-anchor="middle">U11: 74AC153</text>
+<text x="730" y="250" class="small" text-anchor="middle">U11: 74HC153</text>
 <rect x="640" y="400" width="180" height="64" rx="3" class="chip"/>
 <text x="730" y="422" class="name" text-anchor="middle">Jump flip-flop</text>
-<text x="730" y="440" class="small" text-anchor="middle">U14: 74AC74</text>
+<text x="730" y="440" class="small" text-anchor="middle">U14: 74HC74</text>
 <rect x="640" y="540" width="180" height="64" rx="3" class="chip"/>
 <text x="730" y="562" class="name" text-anchor="middle">Bit selector</text>
-<text x="730" y="580" class="small" text-anchor="middle">U9: 74ACT151</text>
+<text x="730" y="580" class="small" text-anchor="middle">U9: 74HCT151</text>
 <rect x="900" y="500" width="200" height="104" rx="3" class="chip"/>
 <text x="1000" y="522" class="name" text-anchor="middle">Adder</text>
-<text x="1000" y="540" class="small" text-anchor="middle">U10: 74AC283</text>
+<text x="1000" y="540" class="small" text-anchor="middle">U10: 74HC283</text>
 <text x="1000" y="556" class="small" text-anchor="middle">memory - operand</text>
 <text x="1000" y="572" class="small" text-anchor="middle">PC + 1</text>
 <rect x="900" y="630" width="200" height="50" rx="3" class="chip"/>
 <text x="1000" y="652" class="name" text-anchor="middle">Carries</text>
-<text x="1000" y="670" class="small" text-anchor="middle">U13: 74AC74</text>
+<text x="1000" y="670" class="small" text-anchor="middle">U13: 74HC74</text>
 <rect x="1160" y="540" width="170" height="64" rx="3" class="chip"/>
 <text x="1245" y="562" class="name" text-anchor="middle">Operand</text>
-<text x="1245" y="580" class="small" text-anchor="middle">U3, U4: 2 x 74AHC595</text>
+<text x="1245" y="580" class="small" text-anchor="middle">U3, U4: 2 x 74HC595</text>
 <rect x="80" y="400" width="290" height="230" rx="3" class="chip"/>
 <text x="225" y="422" class="name" text-anchor="middle">Control</text>
-<text x="225" y="440" class="small" text-anchor="middle">U7: 74AC161, bit counter 0-15 (A0 on top)</text>
-<text x="225" y="456" class="small" text-anchor="middle">U8: 74AC161, step counter 10-15</text>
-<text x="225" y="472" class="small" text-anchor="middle">U12: 74AC139, low or high byte</text>
+<text x="225" y="440" class="small" text-anchor="middle">U7: 74HC161, bit counter 0-15 (A0 on top)</text>
+<text x="225" y="456" class="small" text-anchor="middle">U8: 74HC161, step counter 10-15</text>
+<text x="225" y="472" class="small" text-anchor="middle">U12: 74HC139, low or high byte</text>
 <text x="225" y="488" class="small" text-anchor="middle">U15-U19: 5 gate chips</text>
 <text x="225" y="504" class="small" text-anchor="middle"></text>
 <text x="225" y="520" class="small" text-anchor="middle">10 fetch a       11 read mem[a]</text>
@@ -103,16 +103,16 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="135" y="842" class="name" text-anchor="middle">Clocks</text>
 <text x="135" y="860" class="small" text-anchor="middle">U20, U21</text>
 <text x="135" y="876" class="small" text-anchor="middle">MASTER: 21.477 MHz</text>
-<text x="135" y="892" class="small" text-anchor="middle">pixels and CPU: / 4</text>
-<text x="135" y="908" class="small" text-anchor="middle">color: / 6</text>
+<text x="135" y="892" class="small" text-anchor="middle">color: / 6, two pixels</text>
+<text x="135" y="908" class="small" text-anchor="middle">CPU: / 12, 1.79 MHz</text>
 <rect x="40" y="990" width="190" height="84" rx="3" class="chip"/>
 <text x="135" y="1012" class="name" text-anchor="middle">Beam counters</text>
 <text x="135" y="1030" class="small" text-anchor="middle">U22-U24</text>
-<text x="135" y="1046" class="small" text-anchor="middle">342 pixels a line</text>
+<text x="135" y="1046" class="small" text-anchor="middle">228 waves a line</text>
 <text x="135" y="1062" class="small" text-anchor="middle">262 lines a frame</text>
 <rect x="300" y="990" width="190" height="84" rx="3" class="chip"/>
 <text x="395" y="1012" class="name" text-anchor="middle">Address switch</text>
-<text x="395" y="1030" class="small" text-anchor="middle">U25-U28: 4 x 74AHC157</text>
+<text x="395" y="1030" class="small" text-anchor="middle">U25-U28: 4 x 74HC157</text>
 <text x="395" y="1046" class="small" text-anchor="middle">beam, or CPU</text>
 <rect x="560" y="990" width="170" height="84" rx="3" class="chip"/>
 <text x="645" y="1012" class="name" text-anchor="middle">RAM</text>
@@ -120,11 +120,11 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="645" y="1046" class="small" text-anchor="middle">program and picture</text>
 <rect x="790" y="990" width="190" height="84" rx="3" class="chip"/>
 <text x="885" y="1012" class="name" text-anchor="middle">Two pixels, then one</text>
-<text x="885" y="1030" class="small" text-anchor="middle">U29: 74ACT574</text>
-<text x="885" y="1046" class="small" text-anchor="middle">U30: 74AHC157</text>
+<text x="885" y="1030" class="small" text-anchor="middle">U29: 74HCT574</text>
+<text x="885" y="1046" class="small" text-anchor="middle">U30: 74HC157</text>
 <rect x="1050" y="990" width="150" height="84" rx="3" class="chip"/>
 <text x="1125" y="1012" class="name" text-anchor="middle">Picks a wave</text>
-<text x="1125" y="1030" class="small" text-anchor="middle">U31: 74ACT151</text>
+<text x="1125" y="1030" class="small" text-anchor="middle">U31: 74HC151</text>
 <rect x="1330" y="990" width="230" height="84" rx="3" class="chip"/>
 <text x="1445" y="1012" class="name" text-anchor="middle">Resistors</text>
 <text x="1445" y="1030" class="small" text-anchor="middle">wave, brightness, sync, burst</text>
@@ -173,8 +173,8 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="730,1265 784,1265" class="wire arrow"/>
 <polyline points="980,1265 1324,1265" class="wire arrow"/>
 <polyline points="90,1074 90,1330 645,1330 645,1306" class="wire arrow"/>
-<text x="300" y="1324" class="small" text-anchor="start">H6: 3 ticks per line</text>
-<text x="40" y="1372" class="note" text-anchor="start">The video reads the RAM in the first quarter of every second pixel clock, while the CPU is still setting up its address, so the CPU never waits.</text>
+<text x="300" y="1324" class="small" text-anchor="start">H6: 4 ticks per line</text>
+<text x="40" y="1372" class="note" text-anchor="start">The video reads the RAM twice in each clock of the CPU, for a third of a wave of color. The CPU uses it in between, so it never waits.</text>
 <text x="40" y="1430" class="head" text-anchor="start">3. Every connection</text>
 <text x="40" y="1454" class="note" text-anchor="start">Wires with the same name are connected. The number is the pin of the DIP package. A bar means active low; n.c. is left unconnected.</text>
 <text x="1040" y="1430" class="bus" text-anchor="start">A0-A16, D0-D7: buses</text>
@@ -182,7 +182,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1265" y="1430" class="net" text-anchor="start">control and data bits</text>
 <text x="1420" y="1430" class="power" text-anchor="start">supply</text>
 <text x="40" y="1506" class="head" text-anchor="start">The CPU</text>
-<text x="230" y="1526" class="name" text-anchor="middle">U1  74AHC595</text>
+<text x="230" y="1526" class="name" text-anchor="middle">U1  74HC595</text>
 <text x="230" y="1542" class="small" text-anchor="middle">Program counter, high</text>
 <rect x="155" y="1550" width="150" height="194" rx="3" class="chip"/>
 <polyline points="129,1567 155,1567" class="wire"/>
@@ -241,7 +241,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="1724" class="pin" text-anchor="start">9</text>
 <text x="299" y="1731" class="label" text-anchor="end">QH'</text>
 <text x="335" y="1731" class="net" text-anchor="start">PC_8</text>
-<text x="610" y="1526" class="name" text-anchor="middle">U2  74AHC595</text>
+<text x="610" y="1526" class="name" text-anchor="middle">U2  74HC595</text>
 <text x="610" y="1542" class="small" text-anchor="middle">Program counter, low</text>
 <rect x="535" y="1550" width="150" height="194" rx="3" class="chip"/>
 <polyline points="509,1567 535,1567" class="wire"/>
@@ -300,7 +300,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="689" y="1724" class="pin" text-anchor="start">9</text>
 <text x="679" y="1731" class="label" text-anchor="end">QH'</text>
 <text x="715" y="1731" class="net" text-anchor="start">PC_BIT</text>
-<text x="990" y="1526" class="name" text-anchor="middle">U3  74AHC595</text>
+<text x="990" y="1526" class="name" text-anchor="middle">U3  74HC595</text>
 <text x="990" y="1542" class="small" text-anchor="middle">Operand, high</text>
 <rect x="915" y="1550" width="150" height="194" rx="3" class="chip"/>
 <polyline points="889,1567 915,1567" class="wire"/>
@@ -359,7 +359,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1069" y="1724" class="pin" text-anchor="start">9</text>
 <text x="1059" y="1731" class="label" text-anchor="end">QH'</text>
 <text x="1095" y="1731" class="net" text-anchor="start">OP_8</text>
-<text x="1370" y="1526" class="name" text-anchor="middle">U4  74AHC595</text>
+<text x="1370" y="1526" class="name" text-anchor="middle">U4  74HC595</text>
 <text x="1370" y="1542" class="small" text-anchor="middle">Operand, low</text>
 <rect x="1295" y="1550" width="150" height="194" rx="3" class="chip"/>
 <polyline points="1269,1567 1295,1567" class="wire"/>
@@ -418,7 +418,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1449" y="1724" class="pin" text-anchor="start">9</text>
 <text x="1439" y="1731" class="label" text-anchor="end">QH'</text>
 <text x="1475" y="1731" class="net" text-anchor="start">OP_BIT</text>
-<text x="230" y="1800" class="name" text-anchor="middle">U5  74ACT574</text>
+<text x="230" y="1800" class="name" text-anchor="middle">U5  74HCT574</text>
 <text x="230" y="1816" class="small" text-anchor="middle">Target address, low</text>
 <rect x="155" y="1824" width="150" height="214" rx="3" class="chip"/>
 <polyline points="129,1841 155,1841" class="wire"/>
@@ -493,7 +493,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="1978" class="pin" text-anchor="start">12</text>
 <text x="299" y="1985" class="label" text-anchor="end">Q8</text>
 <text x="335" y="1985" class="bus" text-anchor="start">A8</text>
-<text x="610" y="1800" class="name" text-anchor="middle">U6  74ACT574</text>
+<text x="610" y="1800" class="name" text-anchor="middle">U6  74HCT574</text>
 <text x="610" y="1816" class="small" text-anchor="middle">Target address, high</text>
 <rect x="535" y="1824" width="150" height="214" rx="3" class="chip"/>
 <polyline points="509,1841 535,1841" class="wire"/>
@@ -568,7 +568,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="689" y="1978" class="pin" text-anchor="start">12</text>
 <text x="679" y="1985" class="label" text-anchor="end">Q8</text>
 <text x="715" y="1985" class="bus" text-anchor="start">A16</text>
-<text x="990" y="1800" class="name" text-anchor="middle">U7  74AC161</text>
+<text x="990" y="1800" class="name" text-anchor="middle">U7  74HC161</text>
 <text x="990" y="1816" class="small" text-anchor="middle">Bit counter</text>
 <rect x="915" y="1824" width="150" height="194" rx="3" class="chip"/>
 <polyline points="889,1841 915,1841" class="wire"/>
@@ -627,7 +627,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1069" y="1918" class="pin" text-anchor="start">15</text>
 <text x="1059" y="1925" class="label" text-anchor="end">RCO</text>
 <text x="1095" y="1925" class="net" text-anchor="start">LAST</text>
-<text x="1370" y="1800" class="name" text-anchor="middle">U8  74AC161</text>
+<text x="1370" y="1800" class="name" text-anchor="middle">U8  74HC161</text>
 <text x="1370" y="1816" class="small" text-anchor="middle">Step counter, 10 to 15</text>
 <rect x="1295" y="1824" width="150" height="194" rx="3" class="chip"/>
 <polyline points="1269,1841 1295,1841" class="wire"/>
@@ -686,7 +686,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1449" y="1918" class="pin" text-anchor="start">15</text>
 <text x="1439" y="1925" class="label" text-anchor="end">RCO</text>
 <text x="1475" y="1925" class="net" text-anchor="start">STEP_LAST</text>
-<text x="230" y="2094" class="name" text-anchor="middle">U9  74ACT151</text>
+<text x="230" y="2094" class="name" text-anchor="middle">U9  74HCT151</text>
 <text x="230" y="2110" class="small" text-anchor="middle">Picks one bit of the memory</text>
 <rect x="155" y="2118" width="150" height="254" rx="3" class="chip"/>
 <polyline points="129,2135 155,2135" class="wire"/>
@@ -745,7 +745,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="2152" class="pin" text-anchor="start">6</text>
 <text x="299" y="2159" class="label" text-anchor="end">W</text>
 <text x="335" y="2159" class="nc" text-anchor="start">n.c.</text>
-<text x="610" y="2094" class="name" text-anchor="middle">U11  74AC153</text>
+<text x="610" y="2094" class="name" text-anchor="middle">U11  74HC153</text>
 <text x="610" y="2110" class="small" text-anchor="middle">Jump, and next PC bit</text>
 <rect x="535" y="2118" width="150" height="254" rx="3" class="chip"/>
 <polyline points="509,2135 535,2135" class="wire"/>
@@ -804,7 +804,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="689" y="2152" class="pin" text-anchor="start">9</text>
 <text x="679" y="2159" class="label" text-anchor="end">2Y</text>
 <text x="715" y="2159" class="net" text-anchor="start">PC_IN</text>
-<text x="990" y="2094" class="name" text-anchor="middle">U10  74AC283</text>
+<text x="990" y="2094" class="name" text-anchor="middle">U10  74HC283</text>
 <text x="990" y="2110" class="small" text-anchor="middle">Memory - operand, and PC + 1</text>
 <rect x="915" y="2118" width="150" height="194" rx="3" class="chip"/>
 <polyline points="889,2135 915,2135" class="wire"/>
@@ -863,7 +863,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1069" y="2212" class="pin" text-anchor="start">9</text>
 <text x="1059" y="2219" class="label" text-anchor="end">C4</text>
 <text x="1095" y="2219" class="nc" text-anchor="start">n.c.</text>
-<text x="1370" y="2094" class="name" text-anchor="middle">U12  74AC139</text>
+<text x="1370" y="2094" class="name" text-anchor="middle">U12  74HC139</text>
 <text x="1370" y="2110" class="small" text-anchor="middle">Picks the low or high byte</text>
 <rect x="1295" y="2118" width="150" height="174" rx="3" class="chip"/>
 <polyline points="1269,2135 1295,2135" class="wire"/>
@@ -932,7 +932,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="830" y="2588" class="note" text-anchor="start"></text>
 <text x="830" y="2608" class="note" text-anchor="start">Each button connects its KEY to VCC, with a 10K</text>
 <text x="830" y="2628" class="note" text-anchor="start">resistor from there to GND.</text>
-<text x="230" y="2428" class="name" text-anchor="middle">U13  74AC74</text>
+<text x="230" y="2428" class="name" text-anchor="middle">U13  74HC74</text>
 <text x="230" y="2444" class="small" text-anchor="middle">Carries</text>
 <rect x="155" y="2452" width="150" height="174" rx="3" class="chip"/>
 <polyline points="129,2469 155,2469" class="wire"/>
@@ -983,7 +983,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="2526" class="pin" text-anchor="start">8</text>
 <text x="299" y="2533" class="label low" text-anchor="end">2Q</text>
 <text x="335" y="2533" class="nc" text-anchor="start">n.c.</text>
-<text x="610" y="2428" class="name" text-anchor="middle">U14  74AC74</text>
+<text x="610" y="2428" class="name" text-anchor="middle">U14  74HC74</text>
 <text x="610" y="2444" class="small" text-anchor="middle">Jump, and even or odd frame</text>
 <rect x="535" y="2452" width="150" height="174" rx="3" class="chip"/>
 <polyline points="509,2469 535,2469" class="wire"/>
@@ -1035,7 +1035,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="679" y="2533" class="label low" text-anchor="end">2Q</text>
 <text x="715" y="2533" class="net low" text-anchor="start">FRAME</text>
 <text x="40" y="2696" class="head" text-anchor="start">Gates</text>
-<text x="40" y="2728" class="name" text-anchor="start">U15  74AC14</text>
+<text x="40" y="2728" class="name" text-anchor="start">U15  74HC14</text>
 <text x="40" y="2744" class="small" text-anchor="start">Reset, clock and inverters</text>
 <polyline points="130,2790 159,2790" class="wire"/>
 <text x="144" y="2787" class="pin" text-anchor="end">1</text>
@@ -1091,7 +1091,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="216" y="3097" class="pin" text-anchor="middle">12</text>
 <text x="232" y="3104" class="net low" text-anchor="start">WRITE</text>
 <text x="170" y="3104" class="unit" text-anchor="middle">15f</text>
-<text x="352" y="2728" class="name" text-anchor="start">U16  74AC00</text>
+<text x="352" y="2728" class="name" text-anchor="start">U16  74HC00</text>
 <text x="352" y="2744" class="small" text-anchor="start">The last one is for the video</text>
 <polyline points="442,2780 471,2780" class="wire"/>
 <text x="456" y="2777" class="pin" text-anchor="end">1</text>
@@ -1141,7 +1141,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="528" y="2973" class="pin" text-anchor="middle">11</text>
 <text x="544" y="2980" class="net" text-anchor="start">BELOW</text>
 <text x="482" y="2980" class="unit" text-anchor="middle">16d</text>
-<text x="664" y="2728" class="name" text-anchor="start">U17  74AHC02</text>
+<text x="664" y="2728" class="name" text-anchor="start">U17  74HC02</text>
 <text x="664" y="2744" class="small" text-anchor="start"></text>
 <polyline points="754,2780 783,2780" class="wire"/>
 <text x="768" y="2777" class="pin" text-anchor="end">2</text>
@@ -1191,8 +1191,8 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="840" y="2973" class="pin" text-anchor="middle">13</text>
 <text x="856" y="2980" class="net" text-anchor="start">WRITE</text>
 <text x="794" y="2980" class="unit" text-anchor="middle">17d</text>
-<text x="976" y="2728" class="name" text-anchor="start">U18  74AHC32</text>
-<text x="976" y="2744" class="small" text-anchor="start"></text>
+<text x="976" y="2728" class="name" text-anchor="start">U18  74HC32</text>
+<text x="976" y="2744" class="small" text-anchor="start">The third one is for the video</text>
 <polyline points="1066,2780 1095,2780" class="wire"/>
 <text x="1080" y="2777" class="pin" text-anchor="end">1</text>
 <text x="1062" y="2784" class="net low" text-anchor="end">SERIAL</text>
@@ -1217,14 +1217,14 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1106" y="2856" class="unit" text-anchor="middle">18b</text>
 <polyline points="1066,2904 1095,2904" class="wire"/>
 <text x="1080" y="2901" class="pin" text-anchor="end">9</text>
-<text x="1062" y="2908" class="clock" text-anchor="end">CLK</text>
+<text x="1062" y="2908" class="net low" text-anchor="end">R0</text>
 <polyline points="1066,2924 1095,2924" class="wire"/>
 <text x="1080" y="2921" class="pin" text-anchor="end">10</text>
-<text x="1062" y="2928" class="net low" text-anchor="end">WRITE</text>
+<text x="1062" y="2928" class="net low" text-anchor="end">R1</text>
 <path d="M-4,0 Q8,20 -4,40 Q28,42 42,20 Q28,-2 -4,0 Z" transform="translate(1092,2894)" class="chip"/>
 <polyline points="1134,2914 1164,2914" class="wire"/>
 <text x="1152" y="2911" class="pin" text-anchor="middle">8</text>
-<text x="1168" y="2918" class="net low" text-anchor="start">RAM_WE</text>
+<text x="1168" y="2918" class="clock low" text-anchor="start">SLOT</text>
 <text x="1106" y="2918" class="unit" text-anchor="middle">18c</text>
 <polyline points="1066,2966 1095,2966" class="wire"/>
 <text x="1080" y="2963" class="pin" text-anchor="end">12</text>
@@ -1237,7 +1237,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1152" y="2973" class="pin" text-anchor="middle">11</text>
 <text x="1168" y="2980" class="clock" text-anchor="start">JUMP_CLK</text>
 <text x="1106" y="2980" class="unit" text-anchor="middle">18d</text>
-<text x="1288" y="2728" class="name" text-anchor="start">U19  74AC86</text>
+<text x="1288" y="2728" class="name" text-anchor="start">U19  74HC86</text>
 <text x="1288" y="2744" class="small" text-anchor="start">Three are used as inverters</text>
 <polyline points="1378,2780 1407,2780" class="wire"/>
 <text x="1392" y="2777" class="pin" text-anchor="end">1</text>
@@ -1288,13 +1288,13 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1480" y="2980" class="net low" text-anchor="start">A0</text>
 <text x="1418" y="2980" class="unit" text-anchor="middle">19d</text>
 <text x="40" y="3194" class="head" text-anchor="start">The video, the buttons and the memory select</text>
-<text x="230" y="3244" class="name" text-anchor="middle">U20  74AC74</text>
-<text x="230" y="3260" class="small" text-anchor="middle">Pixel clock, and blank</text>
+<text x="230" y="3244" class="name" text-anchor="middle">U20  74HC74</text>
+<text x="230" y="3260" class="small" text-anchor="middle">CPU clock, and blank</text>
 <rect x="155" y="3268" width="150" height="174" rx="3" class="chip"/>
 <polyline points="129,3285 155,3285" class="wire"/>
 <text x="151" y="3282" class="pin" text-anchor="end">3</text>
 <text x="161" y="3289" class="label" text-anchor="start">1CLK</text>
-<text x="125" y="3289" class="clock" text-anchor="end">MASTER</text>
+<text x="125" y="3289" class="net" text-anchor="end">R0</text>
 <polyline points="129,3305 155,3305" class="wire"/>
 <text x="151" y="3302" class="pin" text-anchor="end">4</text>
 <text x="161" y="3309" class="label low" text-anchor="start">1PRE</text>
@@ -1318,7 +1318,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="129,3405 155,3405" class="wire"/>
 <text x="151" y="3402" class="pin" text-anchor="end">13</text>
 <text x="161" y="3409" class="label low" text-anchor="start">2CLR</text>
-<text x="125" y="3409" class="power" text-anchor="end">VCC</text>
+<text x="125" y="3409" class="net low" text-anchor="end">H_CLEAR</text>
 <polyline points="129,3425 155,3425" class="wire"/>
 <text x="151" y="3422" class="pin" text-anchor="end">12</text>
 <text x="161" y="3429" class="label" text-anchor="start">2D</text>
@@ -1330,7 +1330,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="305,3305 331,3305" class="wire"/>
 <text x="309" y="3302" class="pin" text-anchor="start">6</text>
 <text x="299" y="3309" class="label low" text-anchor="end">1Q</text>
-<text x="335" y="3309" class="nc" text-anchor="start">n.c.</text>
+<text x="335" y="3309" class="net low" text-anchor="start">HALF</text>
 <polyline points="305,3325 331,3325" class="wire"/>
 <text x="309" y="3322" class="pin" text-anchor="start">9</text>
 <text x="299" y="3329" class="label" text-anchor="end">2Q</text>
@@ -1339,8 +1339,8 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="3342" class="pin" text-anchor="start">8</text>
 <text x="299" y="3349" class="label low" text-anchor="end">2Q</text>
 <text x="335" y="3349" class="net" text-anchor="start">BLANK</text>
-<text x="610" y="3244" class="name" text-anchor="middle">U21  74AC175</text>
-<text x="610" y="3260" class="small" text-anchor="middle">Color ring; clock / 4</text>
+<text x="610" y="3244" class="name" text-anchor="middle">U21  74HC175</text>
+<text x="610" y="3260" class="small" text-anchor="middle">Color ring</text>
 <rect x="535" y="3268" width="150" height="174" rx="3" class="chip"/>
 <polyline points="509,3285 535,3285" class="wire"/>
 <text x="531" y="3282" class="pin" text-anchor="end">9</text>
@@ -1365,7 +1365,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="509,3385 535,3385" class="wire"/>
 <text x="531" y="3382" class="pin" text-anchor="end">13</text>
 <text x="541" y="3389" class="label" text-anchor="start">4D</text>
-<text x="505" y="3389" class="clock" text-anchor="end">CLK</text>
+<text x="505" y="3389" class="power" text-anchor="end">GND</text>
 <polyline points="685,3285 711,3285" class="wire"/>
 <text x="689" y="3282" class="pin" text-anchor="start">2</text>
 <text x="679" y="3289" class="label" text-anchor="end">1Q</text>
@@ -1397,14 +1397,14 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="685,3425 711,3425" class="wire"/>
 <text x="689" y="3422" class="pin" text-anchor="start">14</text>
 <text x="679" y="3429" class="label low" text-anchor="end">4Q</text>
-<text x="715" y="3429" class="net low" text-anchor="start">HALF</text>
-<text x="990" y="3244" class="name" text-anchor="middle">U22  74LV4040A</text>
-<text x="990" y="3260" class="small" text-anchor="middle">Pixel of the line</text>
+<text x="715" y="3429" class="nc" text-anchor="start">n.c.</text>
+<text x="990" y="3244" class="name" text-anchor="middle">U22  74HC4040</text>
+<text x="990" y="3260" class="small" text-anchor="middle">Wave of the line</text>
 <rect x="915" y="3268" width="150" height="254" rx="3" class="chip"/>
 <polyline points="889,3285 915,3285" class="wire"/>
 <text x="911" y="3282" class="pin" text-anchor="end">10</text>
 <text x="921" y="3289" class="label low" text-anchor="start">CLK</text>
-<text x="885" y="3289" class="net low" text-anchor="end">HALF</text>
+<text x="885" y="3289" class="net" text-anchor="end">R0</text>
 <polyline points="889,3305 915,3305" class="wire"/>
 <text x="911" y="3302" class="pin" text-anchor="end">11</text>
 <text x="921" y="3309" class="label" text-anchor="start">CLR</text>
@@ -1412,39 +1412,39 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="1065,3285 1091,3285" class="wire"/>
 <text x="1069" y="3282" class="pin" text-anchor="start">9</text>
 <text x="1059" y="3289" class="label" text-anchor="end">Q1</text>
-<text x="1095" y="3289" class="net" text-anchor="start">H0</text>
+<text x="1095" y="3289" class="net" text-anchor="start">H1</text>
 <polyline points="1065,3305 1091,3305" class="wire"/>
 <text x="1069" y="3302" class="pin" text-anchor="start">7</text>
 <text x="1059" y="3309" class="label" text-anchor="end">Q2</text>
-<text x="1095" y="3309" class="net" text-anchor="start">H1</text>
+<text x="1095" y="3309" class="net" text-anchor="start">H2</text>
 <polyline points="1065,3325 1091,3325" class="wire"/>
 <text x="1069" y="3322" class="pin" text-anchor="start">6</text>
 <text x="1059" y="3329" class="label" text-anchor="end">Q3</text>
-<text x="1095" y="3329" class="net" text-anchor="start">H2</text>
+<text x="1095" y="3329" class="net" text-anchor="start">H3</text>
 <polyline points="1065,3345 1091,3345" class="wire"/>
 <text x="1069" y="3342" class="pin" text-anchor="start">5</text>
 <text x="1059" y="3349" class="label" text-anchor="end">Q4</text>
-<text x="1095" y="3349" class="net" text-anchor="start">H3</text>
+<text x="1095" y="3349" class="net" text-anchor="start">H4</text>
 <polyline points="1065,3365 1091,3365" class="wire"/>
 <text x="1069" y="3362" class="pin" text-anchor="start">3</text>
 <text x="1059" y="3369" class="label" text-anchor="end">Q5</text>
-<text x="1095" y="3369" class="net" text-anchor="start">H4</text>
+<text x="1095" y="3369" class="net" text-anchor="start">H5</text>
 <polyline points="1065,3385 1091,3385" class="wire"/>
 <text x="1069" y="3382" class="pin" text-anchor="start">2</text>
 <text x="1059" y="3389" class="label" text-anchor="end">Q6</text>
-<text x="1095" y="3389" class="net" text-anchor="start">H5</text>
+<text x="1095" y="3389" class="net" text-anchor="start">H6</text>
 <polyline points="1065,3405 1091,3405" class="wire"/>
 <text x="1069" y="3402" class="pin" text-anchor="start">4</text>
 <text x="1059" y="3409" class="label" text-anchor="end">Q7</text>
-<text x="1095" y="3409" class="net" text-anchor="start">H6</text>
+<text x="1095" y="3409" class="net" text-anchor="start">H7</text>
 <polyline points="1065,3425 1091,3425" class="wire"/>
 <text x="1069" y="3422" class="pin" text-anchor="start">13</text>
 <text x="1059" y="3429" class="label" text-anchor="end">Q8</text>
-<text x="1095" y="3429" class="net" text-anchor="start">H7</text>
+<text x="1095" y="3429" class="net" text-anchor="start">H8</text>
 <polyline points="1065,3445 1091,3445" class="wire"/>
 <text x="1069" y="3442" class="pin" text-anchor="start">12</text>
 <text x="1059" y="3449" class="label" text-anchor="end">Q9</text>
-<text x="1095" y="3449" class="net" text-anchor="start">H8</text>
+<text x="1095" y="3449" class="nc" text-anchor="start">n.c.</text>
 <polyline points="1065,3465 1091,3465" class="wire"/>
 <text x="1069" y="3462" class="pin" text-anchor="start">14</text>
 <text x="1059" y="3469" class="label" text-anchor="end">Q10</text>
@@ -1516,7 +1516,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1449" y="3502" class="pin" text-anchor="start">1</text>
 <text x="1439" y="3509" class="label" text-anchor="end">Q12</text>
 <text x="1475" y="3509" class="nc" text-anchor="start">n.c.</text>
-<text x="230" y="3578" class="name" text-anchor="middle">U25  74AHC157</text>
+<text x="230" y="3578" class="name" text-anchor="middle">U25  74HC157</text>
 <text x="230" y="3594" class="small" text-anchor="middle">RAM address 0 to 3: beam or CPU</text>
 <rect x="155" y="3602" width="150" height="214" rx="3" class="chip"/>
 <polyline points="129,3619 155,3619" class="wire"/>
@@ -1575,7 +1575,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="3676" class="pin" text-anchor="start">12</text>
 <text x="299" y="3683" class="label" text-anchor="end">4Y</text>
 <text x="335" y="3683" class="bus" text-anchor="start">M3</text>
-<text x="610" y="3578" class="name" text-anchor="middle">U26  74AHC157</text>
+<text x="610" y="3578" class="name" text-anchor="middle">U26  74HC157</text>
 <text x="610" y="3594" class="small" text-anchor="middle">RAM address 4 to 7: beam or CPU</text>
 <rect x="535" y="3602" width="150" height="214" rx="3" class="chip"/>
 <polyline points="509,3619 535,3619" class="wire"/>
@@ -1634,7 +1634,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="689" y="3676" class="pin" text-anchor="start">12</text>
 <text x="679" y="3683" class="label" text-anchor="end">4Y</text>
 <text x="715" y="3683" class="bus" text-anchor="start">M7</text>
-<text x="990" y="3578" class="name" text-anchor="middle">U27  74AHC157</text>
+<text x="990" y="3578" class="name" text-anchor="middle">U27  74HC157</text>
 <text x="990" y="3594" class="small" text-anchor="middle">RAM address 8 to 11: beam or CPU</text>
 <rect x="915" y="3602" width="150" height="214" rx="3" class="chip"/>
 <polyline points="889,3619 915,3619" class="wire"/>
@@ -1693,7 +1693,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1069" y="3676" class="pin" text-anchor="start">12</text>
 <text x="1059" y="3683" class="label" text-anchor="end">4Y</text>
 <text x="1095" y="3683" class="bus" text-anchor="start">M11</text>
-<text x="1370" y="3578" class="name" text-anchor="middle">U28  74AHC157</text>
+<text x="1370" y="3578" class="name" text-anchor="middle">U28  74HC157</text>
 <text x="1370" y="3594" class="small" text-anchor="middle">RAM address 12 to 15: beam or CPU</text>
 <rect x="1295" y="3602" width="150" height="214" rx="3" class="chip"/>
 <polyline points="1269,3619 1295,3619" class="wire"/>
@@ -1752,7 +1752,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1449" y="3676" class="pin" text-anchor="start">12</text>
 <text x="1439" y="3683" class="label" text-anchor="end">4Y</text>
 <text x="1475" y="3683" class="bus" text-anchor="start">M15</text>
-<text x="230" y="3872" class="name" text-anchor="middle">U24  74AC74</text>
+<text x="230" y="3872" class="name" text-anchor="middle">U24  74HC74</text>
 <text x="230" y="3888" class="small" text-anchor="middle">Ends of the line and the frame</text>
 <rect x="155" y="3896" width="150" height="174" rx="3" class="chip"/>
 <polyline points="129,3913 155,3913" class="wire"/>
@@ -1762,7 +1762,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="129,3933 155,3933" class="wire"/>
 <text x="151" y="3930" class="pin" text-anchor="end">4</text>
 <text x="161" y="3937" class="label low" text-anchor="start">1PRE</text>
-<text x="125" y="3937" class="clock" text-anchor="end">CLK</text>
+<text x="125" y="3937" class="power" text-anchor="end">VCC</text>
 <polyline points="129,3953 155,3953" class="wire"/>
 <text x="151" y="3950" class="pin" text-anchor="end">1</text>
 <text x="161" y="3957" class="label low" text-anchor="start">1CLR</text>
@@ -1790,7 +1790,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="305,3913 331,3913" class="wire"/>
 <text x="309" y="3910" class="pin" text-anchor="start">5</text>
 <text x="299" y="3917" class="label" text-anchor="end">1Q</text>
-<text x="335" y="3917" class="nc" text-anchor="start">n.c.</text>
+<text x="335" y="3917" class="net low" text-anchor="start">H_CLEAR</text>
 <polyline points="305,3933 331,3933" class="wire"/>
 <text x="309" y="3930" class="pin" text-anchor="start">6</text>
 <text x="299" y="3937" class="label low" text-anchor="end">1Q</text>
@@ -1803,7 +1803,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="3970" class="pin" text-anchor="start">8</text>
 <text x="299" y="3977" class="label low" text-anchor="end">2Q</text>
 <text x="335" y="3977" class="net" text-anchor="start">V_CLEAR</text>
-<text x="610" y="3872" class="name" text-anchor="middle">U29  74ACT574</text>
+<text x="610" y="3872" class="name" text-anchor="middle">U29  74HCT574</text>
 <text x="610" y="3888" class="small" text-anchor="middle">Two pixels</text>
 <rect x="535" y="3896" width="150" height="214" rx="3" class="chip"/>
 <polyline points="509,3913 535,3913" class="wire"/>
@@ -1878,7 +1878,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="689" y="4050" class="pin" text-anchor="start">12</text>
 <text x="679" y="4057" class="label" text-anchor="end">Q8</text>
 <text x="715" y="4057" class="net" text-anchor="start">L7</text>
-<text x="990" y="3872" class="name" text-anchor="middle">U30  74AHC157</text>
+<text x="990" y="3872" class="name" text-anchor="middle">U30  74HC157</text>
 <text x="990" y="3888" class="small" text-anchor="middle">One pixel</text>
 <rect x="915" y="3896" width="150" height="214" rx="3" class="chip"/>
 <polyline points="889,3913 915,3913" class="wire"/>
@@ -1916,7 +1916,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="889,4073 915,4073" class="wire"/>
 <text x="911" y="4070" class="pin" text-anchor="end">1</text>
 <text x="921" y="4077" class="label" text-anchor="start">S</text>
-<text x="885" y="4077" class="net" text-anchor="end">H0</text>
+<text x="885" y="4077" class="net" text-anchor="end">R0</text>
 <polyline points="889,4093 915,4093" class="wire"/>
 <text x="911" y="4090" class="pin" text-anchor="end">15</text>
 <text x="921" y="4097" class="label low" text-anchor="start">G</text>
@@ -1937,7 +1937,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1069" y="3970" class="pin" text-anchor="start">12</text>
 <text x="1059" y="3977" class="label" text-anchor="end">4Y</text>
 <text x="1095" y="3977" class="net" text-anchor="start">P3</text>
-<text x="1370" y="3872" class="name" text-anchor="middle">U31  74ACT151</text>
+<text x="1370" y="3872" class="name" text-anchor="middle">U31  74HC151</text>
 <text x="1370" y="3888" class="small" text-anchor="middle">Color wave</text>
 <rect x="1295" y="3896" width="150" height="254" rx="3" class="chip"/>
 <polyline points="1269,3913 1295,3913" class="wire"/>
@@ -1996,7 +1996,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1449" y="3930" class="pin" text-anchor="start">6</text>
 <text x="1439" y="3937" class="label" text-anchor="end">W</text>
 <text x="1475" y="3937" class="nc" text-anchor="start">n.c.</text>
-<text x="230" y="4206" class="name" text-anchor="middle">U32  74AC153</text>
+<text x="230" y="4206" class="name" text-anchor="middle">U32  74HC153</text>
 <text x="230" y="4222" class="small" text-anchor="middle">Sync and burst</text>
 <rect x="155" y="4230" width="150" height="254" rx="3" class="chip"/>
 <polyline points="129,4247 155,4247" class="wire"/>
@@ -2006,11 +2006,11 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="129,4267 155,4267" class="wire"/>
 <text x="151" y="4264" class="pin" text-anchor="end">5</text>
 <text x="161" y="4271" class="label" text-anchor="start">1C1</text>
-<text x="125" y="4271" class="net" text-anchor="end">H3</text>
+<text x="125" y="4271" class="power" text-anchor="end">GND</text>
 <polyline points="129,4287 155,4287" class="wire"/>
 <text x="151" y="4284" class="pin" text-anchor="end">4</text>
 <text x="161" y="4291" class="label" text-anchor="start">1C2</text>
-<text x="125" y="4291" class="power" text-anchor="end">VCC</text>
+<text x="125" y="4291" class="net" text-anchor="end">H8</text>
 <polyline points="129,4307 155,4307" class="wire"/>
 <text x="151" y="4304" class="pin" text-anchor="end">3</text>
 <text x="161" y="4311" class="label" text-anchor="start">1C3</text>
@@ -2034,15 +2034,15 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <polyline points="129,4407 155,4407" class="wire"/>
 <text x="151" y="4404" class="pin" text-anchor="end">14</text>
 <text x="161" y="4411" class="label" text-anchor="start">A</text>
-<text x="125" y="4411" class="net" text-anchor="end">H4</text>
+<text x="125" y="4411" class="net" text-anchor="end">H5</text>
 <polyline points="129,4427 155,4427" class="wire"/>
 <text x="151" y="4424" class="pin" text-anchor="end">2</text>
 <text x="161" y="4431" class="label" text-anchor="start">B</text>
-<text x="125" y="4431" class="net" text-anchor="end">H5</text>
+<text x="125" y="4431" class="net" text-anchor="end">H6</text>
 <polyline points="129,4447 155,4447" class="wire"/>
 <text x="151" y="4444" class="pin" text-anchor="end">1</text>
 <text x="161" y="4451" class="label low" text-anchor="start">1G</text>
-<text x="125" y="4451" class="net low" text-anchor="end">H8</text>
+<text x="125" y="4451" class="net" text-anchor="end">H7</text>
 <polyline points="129,4467 155,4467" class="wire"/>
 <text x="151" y="4464" class="pin" text-anchor="end">15</text>
 <text x="161" y="4471" class="label low" text-anchor="start">2G</text>
@@ -2055,7 +2055,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="309" y="4264" class="pin" text-anchor="start">9</text>
 <text x="299" y="4271" class="label" text-anchor="end">2Y</text>
 <text x="335" y="4271" class="net" text-anchor="start">BURST</text>
-<text x="610" y="4206" class="name" text-anchor="middle">U33  74ACT245</text>
+<text x="610" y="4206" class="name" text-anchor="middle">U33  74HC245</text>
 <text x="610" y="4222" class="small" text-anchor="middle">The buttons and the frame</text>
 <rect x="535" y="4230" width="150" height="214" rx="3" class="chip"/>
 <polyline points="509,4247 535,4247" class="wire"/>
@@ -2159,10 +2159,10 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="126" y="4725.5" class="net" text-anchor="end">H2</text>
 <polyline points="130,4738.5 159,4738.5" class="wire"/>
 <text x="144" y="4735.5" class="pin" text-anchor="end">10</text>
-<text x="126" y="4742.5" class="net" text-anchor="end">H4</text>
+<text x="126" y="4742.5" class="net" text-anchor="end">H6</text>
 <polyline points="130,4755.5 159,4755.5" class="wire"/>
 <text x="144" y="4752.5" class="pin" text-anchor="end">12</text>
-<text x="126" y="4759.5" class="net" text-anchor="end">H6</text>
+<text x="126" y="4759.5" class="net" text-anchor="end">H7</text>
 <polyline points="130,4772.5 159,4772.5" class="wire"/>
 <polyline points="158,4772.5 158,4747" class="wire"/>
 <text x="144" y="4769.5" class="pin" text-anchor="end">13</text>
@@ -2173,22 +2173,22 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="216" y="4744" class="pin" text-anchor="middle">8</text>
 <text x="232" y="4751" class="net low" text-anchor="start">H_LAST</text>
 <text x="170" y="4751" class="unit" text-anchor="middle">34b</text>
-<text x="352" y="4586" class="name" text-anchor="start">U35  74AC10</text>
+<text x="352" y="4586" class="name" text-anchor="start">U35  74HC10</text>
 <text x="352" y="4602" class="small" text-anchor="start"></text>
 <polyline points="442,4632.5 471,4632.5" class="wire"/>
 <text x="456" y="4629.5" class="pin" text-anchor="end">1</text>
-<text x="438" y="4636.5" class="clock" text-anchor="end">CLK</text>
+<text x="438" y="4636.5" class="net low" text-anchor="end">R0</text>
 <polyline points="442,4648.5 471,4648.5" class="wire"/>
 <text x="456" y="4645.5" class="pin" text-anchor="end">2</text>
-<text x="438" y="4652.5" class="net low" text-anchor="end">HALF</text>
+<text x="438" y="4652.5" class="net low" text-anchor="end">R1</text>
 <polyline points="442,4664.5 471,4664.5" class="wire"/>
 <text x="456" y="4661.5" class="pin" text-anchor="end">13</text>
-<text x="438" y="4668.5" class="net" text-anchor="end">H0</text>
+<text x="438" y="4668.5" class="net" text-anchor="end">WRITE</text>
 <path d="M0,0 H20 A20,20 0 0 1 20,40 H0 Z" transform="translate(468,4628.5)" class="chip"/>
 <circle cx="512" cy="4648.5" r="4" class="chip"/>
 <polyline points="516,4648.5 540,4648.5" class="wire"/>
 <text x="528" y="4645.5" class="pin" text-anchor="middle">12</text>
-<text x="544" y="4652.5" class="clock low" text-anchor="start">SLOT</text>
+<text x="544" y="4652.5" class="net low" text-anchor="start">RAM_WE</text>
 <text x="482" y="4652.5" class="unit" text-anchor="middle">35a</text>
 <polyline points="442,4705.5 471,4705.5" class="wire"/>
 <text x="456" y="4702.5" class="pin" text-anchor="end">3</text>
@@ -2267,7 +2267,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="840" y="4791.5" class="pin" text-anchor="middle">8</text>
 <text x="856" y="4798.5" class="net low" text-anchor="start">RAM_CE</text>
 <text x="794" y="4798.5" class="unit" text-anchor="middle">36c</text>
-<text x="976" y="4586" class="name" text-anchor="start">U37  74AHC02</text>
+<text x="976" y="4586" class="name" text-anchor="start">U37  74HC02</text>
 <text x="976" y="4602" class="small" text-anchor="start"></text>
 <polyline points="1066,4638 1095,4638" class="wire"/>
 <text x="1080" y="4635" class="pin" text-anchor="end">2</text>
@@ -2543,7 +2543,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="1095" y="5087" class="net low" text-anchor="start">SOUND</text>
 <text x="40" y="5360" class="head" text-anchor="start">Memories</text>
 <rect x="40" y="5380" width="350" height="170" rx="3" class="chip"/>
-<text x="54" y="5404" class="name" text-anchor="start">U39  ROM, 64K x 8, 55 ns</text>
+<text x="54" y="5404" class="name" text-anchor="start">U39  ROM, 64K x 8, 70 ns</text>
 <text x="54" y="5428" class="label" text-anchor="start">Address</text>
 <text x="210" y="5428" class="bus" text-anchor="start">A0 - A15</text>
 <text x="54" y="5448" class="label" text-anchor="start">Data</text>
@@ -2557,7 +2557,7 @@ polyline, .wire { fill: none; stroke: #9da7b3; stroke-width: 1.3; } .thick { str
 <text x="54" y="5528" class="label low" text-anchor="start">WE</text>
 <text x="210" y="5528" class="power" text-anchor="start">VCC</text>
 <rect x="430" y="5380" width="350" height="170" rx="3" class="chip"/>
-<text x="444" y="5404" class="name" text-anchor="start">U40  RAM, 128K x 8, 15 ns, half unused</text>
+<text x="444" y="5404" class="name" text-anchor="start">U40  RAM, 128K x 8, 55 ns, half unused</text>
 <text x="444" y="5428" class="label" text-anchor="start">Address</text>
 <text x="600" y="5428" class="bus" text-anchor="start">M0 - M15</text>
 <text x="444" y="5448" class="label" text-anchor="start">Data</text>

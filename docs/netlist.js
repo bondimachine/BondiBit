@@ -100,24 +100,30 @@ export const CHIPS = [
     ['BELOW_N', 'BELOW_N', 'BELOW']]),
   chip('U17', '74HC02', '', [['CLK', 'SERIAL', 'RCLK'], ['STEP_LAST', 'RESET', 'STEP_LOAD_N'], ['NOT_WC', 'JUMP_N', 'JUMPING'],
     ['SERIAL', 'NOT_WC', 'WRITE']]),
-  chip('U18', '74HC32', '', [['SERIAL_N', 'LAST', 'STEP_EN'], ['CLK', 'SERIAL_N', 'SRCLK'], ['CLK', 'WRITE_N', 'RAM_WE_N'],
+  chip('U18', '74HC32', 'The third one is for the video', [['SERIAL_N', 'LAST', 'STEP_EN'], ['CLK', 'SERIAL_N', 'SRCLK'], ['R0_N', 'R1_N', 'SLOT_N'],
     ['SRCLK', 'STEP1', 'JUMP_CLK']]),
   chip('U19', '74HC86', 'Three are used as inverters', [['SERIAL', 'VCC', 'SERIAL_N'], ['SERIAL_N', 'NOT_WC', 'PC_OE_N'],
     ['PC_OE_N', 'VCC', 'TARGET_OE_N'], ['A0', 'VCC', 'A0_N']]),
 ];
 
-// SLOT_N is low while the video uses the memory. BELOW_N only uses parts that were spare.
-export const INPUTS = ['CLK', 'RST_N', 'VCC', 'GND', 'SLOT_N', 'BELOW_N']; // from outside the 19 chips
-export const OUTPUTS = [...range(17, i => `A${i}`), 'WRITE', 'RAM_WE_N', 'WRITE_N', 'FRAME', 'BELOW']; // WRITE is the RAM's OE_N
+// SLOT_N is low while the video uses the memory. It takes the gate that src/main.spade uses for
+// RAM_WE_N, which here needs the steps of the video. BELOW_N only uses parts that were spare.
+export const INPUTS = ['CLK', 'RST_N', 'VCC', 'GND', 'R0_N', 'R1_N', 'BELOW_N']; // from outside the 19 chips
+export const OUTPUTS = [...range(17, i => `A${i}`), 'WRITE', 'SLOT_N', 'WRITE_N', 'FRAME', 'BELOW'];
 export const DATA = range(8, i => `D${i}`);
 
 // ---------------------------------------------------------------- video, and picking a memory
-// MASTER is 21.477 MHz, 6 times the NTSC color. A clock of the pixels, and of the CPU, has four
-// steps of it. In the first step of every second clock, SLOT_N, the video reads two pixels from
-// the RAM. The CPU is still setting up its address then, so it never waits.
+// MASTER is 21.477 MHz, 6 times the NTSC color, and only reaches U21: a ring that gives the 6 steps
+// of a wave of color, from 0 to 5. A wave is two pixels, and a clock of the CPU two waves: 1.79 MHz.
 //
-// H0-H8 count the pixels of a line, from 0 to 341, and V0-V8 the lines, from 0 to 261. The picture
-// is where H is below 256 and V below 240. M0-M15 are the address lines of the RAM.
+//   steps 1 and 2   SLOT_N: the video reads two pixels from the RAM
+//   steps 4 and 5   RAM_WE_N, if the CPU is writing: twice, with the same address and data
+//   step 0          the CPU's clock changes
+//
+// The CPU sets up its address during one slot and uses the memory after the next one, so it never waits.
+//
+// H1-H8 count the waves of a line, from 0 to 227, and V0-V8 the lines, from 0 to 261. The picture
+// is where H8 is low, 256 pixels, and V below 240. M0-M15 are the address lines of the RAM.
 const chosen = [...range(7, i => `H${i + 1}`), ...range(8, i => `V${i}`), 'VCC'];   // what the beam needs
 const address = (ref, low) => chip(ref, '74HC157', `RAM address ${low} to ${low + 3}: beam or CPU`, [
   ...range(4, i => [chosen[low + i], `A${low + i}`]).flat(), 'SLOT_N', 'GND', ...range(4, i => `M${low + i}`)]);
@@ -130,28 +136,28 @@ const TAPS = { 0: 'R0', 2: 'R2_N', 4: 'R1_N', 6: 'R0_N', 8: 'R2', 10: 'R1' };
 export const BUTTON_PINS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'].map(b => `${b}_KEY`);
 
 export const VIDEO = [
-  chip('U20', '74HC74', 'Pixel clock, and blank', ['MASTER', 'VCC', 'VCC', 'HALF_N', 'SLOT_N', 'VCC', 'VCC', 'VISIBLE_NEXT',
-    'CLK', null, null, 'BLANK']),
-  chip('U21', '74HC175', 'Color ring; clock / 4', ['MASTER', 'POWER_N', 'R2_N', 'R0', 'R1', 'CLK',
-    'R0', 'R0_N', 'R1', 'R1_N', 'R2', 'R2_N', null, 'HALF_N']),
-  chip('U22', '74HC4040', 'Pixel of the line', ['HALF_N', 'H_CLEAR', ...range(9, i => `H${i}`), null, null, null]),
+  chip('U20', '74HC74', 'CPU clock, and blank', ['R0', 'VCC', 'VCC', 'HALF_N', 'SLOT_N', 'VCC', 'H_CLEAR_N', 'VISIBLE_NEXT',
+    'CLK', 'HALF_N', null, 'BLANK']),
+  chip('U21', '74HC175', 'Color ring', ['MASTER', 'POWER_N', 'R2_N', 'R0', 'R1', 'GND',
+    'R0', 'R0_N', 'R1', 'R1_N', 'R2', 'R2_N', null, null]),
+  chip('U22', '74HC4040', 'Wave of the line', ['R0', 'H_CLEAR', ...range(8, i => `H${i + 1}`), null, null, null, null]),
   chip('U23', '74HC4040', 'Line', ['H8', 'V_CLEAR', ...range(9, i => `V${i}`), null, null, null]),
-  chip('U24', '74HC74', 'Ends of the line and the frame', ['SLOT_N', 'CLK', 'VCC', 'H_LAST_N', 'H8', 'VCC', 'VCC', 'V_LAST_N',
-    null, 'H_CLEAR', null, 'V_CLEAR']),
+  chip('U24', '74HC74', 'Ends of the line and the frame', ['SLOT_N', 'VCC', 'VCC', 'H_LAST_N', 'H8', 'VCC', 'VCC', 'V_LAST_N',
+    'H_CLEAR_N', 'H_CLEAR', null, 'V_CLEAR']),
   address('U25', 0), address('U26', 4), address('U27', 8), address('U28', 12),
   chip('U29', '74HC574', 'Two pixels', [...DATA, 'SLOT_N', 'GND', ...range(8, i => `L${i}`)]),
-  chip('U30', '74HC157', 'One pixel', [...range(4, i => [`L${i}`, `L${i + 4}`]).flat(), 'H0', 'BLANK', ...range(4, i => `P${i}`)]),
+  chip('U30', '74HC157', 'One pixel', [...range(4, i => [`L${i}`, `L${i + 4}`]).flat(), 'R0', 'BLANK', ...range(4, i => `P${i}`)]),
   chip('U31', '74HC151', 'Color wave', [...WAVES.map(w => TAPS[w] ?? w), 'P0', 'P1', 'P2', 'GND', 'WAVE', null]),
-  chip('U32', '74HC153', 'Sync and burst', ['GND', 'H3', 'VCC', 'GND', 'GND', 'GND', 'GND', 'R0', 'H4', 'H5', 'H8_N', 'H8_N',
+  chip('U32', '74HC153', 'Sync and burst', ['GND', 'GND', 'H8', 'GND', 'GND', 'GND', 'GND', 'R0', 'H5', 'H6', 'H7', 'H8_N',
     'LINE_SYNC', 'BURST']),
   chip('U33', '74HC245', 'The buttons and the frame', [...BUTTON_PINS, 'FRAME', 'VCC', 'BUTTONS_N', ...DATA]),
-  chip('U34', '74HC20', '', [['V4', 'V5', 'V6', 'V7', 'BELOW_N'], ['H2', 'H4', 'H6', 'H8', 'H_LAST_N']]),
-  chip('U35', '74HC10', '', [['CLK', 'HALF_N', 'H0', 'SLOT_N'], ['V0', 'V2', 'V8', 'V_LAST_N'], ['SLOT_N', 'WRITE_N', 'VCC', 'ROM_OE_N']]),
+  chip('U34', '74HC20', '', [['V4', 'V5', 'V6', 'V7', 'BELOW_N'], ['H2', 'H6', 'H7', 'H8', 'H_LAST_N']]),
+  chip('U35', '74HC10', '', [['R0_N', 'R1_N', 'WRITE', 'RAM_WE_N'], ['V0', 'V2', 'V8', 'V_LAST_N'], ['SLOT_N', 'WRITE_N', 'VCC', 'ROM_OE_N']]),
   chip('U36', '74HC27', '', [['BELOW_N', 'V2', 'V3', 'FRAME_SYNC'], ['H8', 'V8', 'BELOW', 'VISIBLE_NEXT'], ['A16', 'SLOT', 'GND', 'RAM_CE_N']]),
   chip('U37', '74HC02', '', [['LINE_SYNC', 'FRAME_SYNC', 'CSYNC_N'], ['H8', 'GND', 'H8_N'], ['SLOT_N', 'GND', 'SLOT'], ['WRITE_N', 'SLOT', 'RAM_OE_N']]),
   // The words from 0xFC00 are the buttons, not RAM
   chip('U38', '74HC30', '', [['A11', 'A12', 'A13', 'A14', 'A15', 'A16', 'SLOT_N', 'WRITE_N', 'BUTTONS_N']]),
-  // Sound. Writing to the ROM loads the high byte, which comes last, as the note N. H6 goes up 3
+  // Sound. Writing to the ROM loads the high byte, which comes last, as the note N. H6 goes up 4
   // times per line, and every N + 1 of those SOUND changes. With 0 it stays still: silence.
   chip('U41', '74HC377', 'Note', ['RAM_WE_N', 'A16', ...DATA, ...range(8, i => `N${i}`)]),
   chip('U42', '74HC40103', 'Counts from the note to 0', ['H6', 'VCC', 'GND', 'VCC', 'NOTE_END_N', ...range(8, i => `N${i}`), 'NOTE_END_N']),
@@ -160,22 +166,16 @@ export const VIDEO = [
 ];
 // The memories. CE is the second chip select of the RAM, active high.
 export const MEMORIES = [
-  { ref: 'U39', name: 'ROM', note: '64K x 8, 55 ns', address: range(16, i => `A${i}`), pins: { CE_N: 'A16', CE: 'VCC', OE_N: 'ROM_OE_N', WE_N: 'VCC' } },
-  { ref: 'U40', name: 'RAM', note: '128K x 8, 15 ns, half unused', address: range(16, i => `M${i}`), pins: { CE_N: 'RAM_CE_N', CE: 'BUTTONS_N', OE_N: 'RAM_OE_N', WE_N: 'RAM_WE_N' } },
+  { ref: 'U39', name: 'ROM', note: '64K x 8, 70 ns', address: range(16, i => `A${i}`), pins: { CE_N: 'A16', CE: 'VCC', OE_N: 'ROM_OE_N', WE_N: 'VCC' } },
+  { ref: 'U40', name: 'RAM', note: '128K x 8, 55 ns, half unused', address: range(16, i => `M${i}`), pins: { CE_N: 'RAM_CE_N', CE: 'BUTTONS_N', OE_N: 'RAM_OE_N', WE_N: 'RAM_WE_N' } },
 ];
 // POWER_N is low for an instant at power-on.
 export const VIDEO_INPUTS = ['MASTER', 'POWER_N', ...BUTTON_PINS];
 // Resistors from each net to the video output, which the TV loads with 75 ohms
 export const MIXER = [['CSYNC_N', 'sync', 910], ['BURST', 'burst', 1000], ['P3', 'brightness', 1000], ['WAVE', 'color', 560]];
-// 74HC is too slow for most of the chips, so those are of faster families with the same pins. ACT
-// ones read the memories, whose high level may be too low for the rest.
-export const FASTER = { '74HC00': '74AC00', '74HC02': '74AHC02', '74HC10': '74AC10', '74HC14': '74AC14', '74HC20': '74AC20',
-  '74HC27': '74LV27A', '74HC32': '74AHC32', '74HC86': '74AC86', '74HC74': '74AC74', '74HC139': '74AC139', '74HC151': '74ACT151',
-  '74HC153': '74AC153', '74HC157': '74AHC157', '74HC161': '74AC161', '74HC175': '74AC175', '74HC245': '74ACT245',
-  '74HC283': '74AC283', '74HC574': '74ACT574', '74HC595': '74AHC595', '74HC4040': '74LV4040A' };
-// The color wave and the burst, of U31 and U32, must take about the same, or all the tints change
-export const HC_IS_ENOUGH = ['U23', 'U34', 'U36', 'U38', 'U41', 'U42', 'U43'];
-export const part = (ref, type) => (HC_IS_ENOUGH.includes(ref) ? type : FASTER[type]);
+// The chips that read the memories, whose high level may be too low for HC, are 74HCT
+export const READERS = ['U5', 'U6', 'U9', 'U29'];
+export const part = (ref, type) => (READERS.includes(ref) ? type.replace('HC', 'HCT') : type);
 
 // To the audio input: a resistor in series, one to ground, and a capacitor
 export const AUDIO = { net: 'SOUND', series: '10K', ground: '1K', capacitor: '1 uF' };

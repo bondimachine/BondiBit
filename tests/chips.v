@@ -104,5 +104,9 @@ module memory #(parameter BITS = 16, NS = 15, OE = 8, OFF = 8) (input [BITS-1:0]
   assign #(NS) found = m[a];
   assign #(OE, OFF) on = !ce_n && ce && !oe_n && we_n;
   assign d = on ? found : 8'bz;
+  real low = 0, moved = 0;   // a write needs its address still, and 45 ns
+  always @(a) begin moved = $realtime; if ($realtime > 3000 && !we_n && !ce_n && ce) $display("EARLY %m.address_moved 1.0"); end
+  always @(negedge we_n) begin low = $realtime; if ($realtime > 3000 && !ce_n && ce && $realtime - moved < 0.1) $display("EARLY %m.address_late 1.0"); end
+  always @(posedge we_n) if ($realtime > 3000 && $realtime - low < 45) $display("EARLY %m.short_write %0.1f", 45 - ($realtime - low));
   always @(posedge we_n) if (!ce_n && ce) m[a] <= d;
 endmodule

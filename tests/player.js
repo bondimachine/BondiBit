@@ -1,10 +1,11 @@
 // Drives the game through its buttons, and searches for button sequences that reach a goal.
-import { Machine, PROGRAM, PAD } from '../emu/machine.js';
+import { Machine, PROGRAM, PAD, CYCLES, FRAME_CYCLES } from '../emu/machine.js';
 import { SCREEN } from '../emu/video.js';
 import { buildGame } from '../emu/build.js';
 
 export const STATE = { TITLE: 0, LOADING: 1, PLAY: 2, PAUSED: 3, HIT: 4, CLEARED: 5, ENDED: 6 };
 const game = buildGame();
+const IDLE = game.symbols.get('idle'), NEXT = game.symbols.get('next');
 const letters = new Map(Array.from({ length: 59 }, (_, i) => {
   const at = game.symbols.get('GLYPHS') + i * 16;
   return [[...game.image.slice(at, at + 16)].map(w => -w & 0xffff).join(), String.fromCharCode(32 + i)];
@@ -13,16 +14,30 @@ const letters = new Map(Array.from({ length: 59 }, (_, i) => {
 export class Player {
   constructor() {
     // The RAM starts with garbage, as in a real machine
-    this.m = new Machine(Uint16Array.from({ length: 0x10000 }, (_, i) => i * 40503), game.symbols.get('idle'));
+    this.m = new Machine(Uint16Array.from({ length: 0x10000 }, (_, i) => i * 40503));
     this.m.mem.set(game.rom);
-    this.bootFrames = 0;
-    do { this.m.runFrame(); this.bootFrames++; } while (this.m.overran && this.bootFrames < 300);
-    this.playing = 0;     // frames played
-    this.late = 0;        // of them, those in which no step of the game started
-    this.worst = 0;       // most of those in a row
-    this.behind = 0;
+    this.cycle = 0;       // of this frame
+    this.steps = 0;       // steps played, and the frames they took
+    this.frames = 0;
+    this.worst = 0;       // most frames of a step
+    this.bootFrames = this.run(new Set());
     this.wait(2);
   }
+  // Runs to the end of a step of the game, and returns how many frames began
+  run(held) {
+    const { m } = this;
+    let frames = 0;
+    do {
+      if (this.cycle >= FRAME_CYCLES) { this.cycle -= FRAME_CYCLES; m.nextFrame(held); frames++; }
+      m.step();
+      this.cycle += CYCLES;
+      if (m.pc === IDLE) { this.cycle = FRAME_CYCLES; this.idled = true; }   // waits for the next frame
+      if (frames > 3000) throw new Error('the game hangs');
+    } while (m.pc !== NEXT || this.waiting());
+    return frames;
+  }
+  // The game goes through `next` again and again until it is time for a step
+  waiting() { const was = this.idled; this.idled = false; return was; }
   get(name) { return (this.m.mem[game.symbols.get(name)] << 16) >> 16; }
   address(name) { return game.symbols.get(name); }
   put(name, value) { this.m.mem[this.address(name)] = value; }
@@ -42,7 +57,7 @@ export class Player {
     const mem = this.m.mem.slice();
     for (const actor of ['wine_box', 'bolt_box', 'popup_box', 'bottle_box']) {
       const at = mem[this.address(actor)], picture = mem[this.address(actor) + 1];
-      for (let i = 0; i < 80; i++) mem[at + Math.floor(i / 5) * 64 + i % 5] += mem[picture + i];
+      for (let i = 0; i < 64; i++) mem[at + Math.floor(i / 4) * 64 + i % 4] += mem[picture + i];
     }
     return mem.slice(SCREEN + from * 64, SCREEN + 240 * 64);
   }
@@ -52,39 +67,36 @@ export class Player {
     const at = this.get(name) & 0xffff;
     return [(at - SCREEN) % 64 * 4, (at - SCREEN) >> 6];
   }
-  frame(...buttons) {
-    const playing = this.state === STATE.PLAY, last = this.get('last_frame');
-    this.m.runFrame(new Set(buttons));
-    if (!playing) return;
-    const started = this.get('last_frame') !== last;
-    this.behind = started ? 0 : this.behind + 1;
-    this.playing++;
-    this.late += !started;
-    this.worst = Math.max(this.worst, this.behind);
+  // Runs one step of the game, usually two frames
+  step(...buttons) {
+    const playing = this.state === STATE.PLAY, frames = this.run(new Set(buttons));
+    if (!playing || this.state !== STATE.PLAY) return;
+    this.steps++;
+    this.frames += frames;
+    this.worst = Math.max(this.worst, frames);
   }
-  wait(n, ...buttons) { for (let i = 0; i < n; i++) this.frame(...buttons); }
-  tap(button) { this.frame(button); this.frame(); }
-  // Lets a drawing that takes several frames finish
-  settle() { do this.frame(); while (this.m.overran); }
+  get speed() { return this.steps / this.frames * 60; }   // steps per second
+  wait(n, ...buttons) { for (let i = 0; i < n; i++) this.step(...buttons); }
+  tap(button) { this.step(button); this.step(); }
   until(state, limit = 400) {
     for (let i = 0; this.state !== state; i++) {
       if (i === limit) throw new Error(`state ${state} not reached, still in ${this.state}`);
-      this.frame();
+      this.step();
     }
   }
   start() { this.tap('START'); this.until(STATE.PLAY); }
 
   // Snapshots skip the video: nothing in the rules depends on it.
   save() {
-    const { mem, pc, late } = this.m;
-    return { pc, late, behind: this.behind, code: mem.slice(PROGRAM, game.end), io: mem[PAD] };
+    const { mem, pc } = this.m;
+    return { pc, cycle: this.cycle, code: mem.slice(PROGRAM, game.end), io: mem[PAD] };
   }
-  restore({ pc, late, behind, code, io }) {
-    this.m.pc = pc; this.m.late = late; this.behind = behind;
+  restore({ pc, cycle, code, io }) {
+    this.m.pc = pc; this.cycle = cycle;
     this.m.mem.set(code, PROGRAM); this.m.setPad(io);
   }
 
-  // Breadth-first search over 8-frame moves, and then plays the moves it found.
+  // Breadth-first search over 4-step moves, and then plays the moves it found.
   search(goal, maxStates = 60000) {
     const moves = [[], ['RIGHT'], ['LEFT'], ['UP'], ['DOWN'],
       ['RIGHT', 'A'], ['LEFT', 'A'], ['RIGHT', 'B', 'A'], ['LEFT', 'B', 'A']];
@@ -94,9 +106,9 @@ export class Player {
     const memory = this.m.mem.slice(), start = this.save();
     let layer = [{ at: start, last: null }];
     const play = move => {
-      for (let i = 0; i < 8 && this.state === STATE.PLAY; i++) this.frame(...(i ? move.filter(b => b !== 'A') : move));
+      for (let i = 0; i < 4 && this.state === STATE.PLAY; i++) this.step(...(i ? move.filter(b => b !== 'A') : move));
     };
-    const { playing, late, worst } = this;
+    const { steps, frames, worst } = this;
     const seen = new Set([key()]);
     while (layer.length) {
       const next = [];
@@ -108,7 +120,7 @@ export class Player {
           const path = [];
           for (let step = last; step; step = step.before) path.unshift(step.move);
           this.m.mem.set(memory); this.restore(start);
-          Object.assign(this, { playing, late, worst });
+          Object.assign(this, { steps, frames, worst });
           path.forEach(play);
           if (!goal()) throw new Error('the moves do not reach the goal again');
           return seen.size;
@@ -128,8 +140,8 @@ export class Player {
   // Test shortcuts: put Wine on a cell with the Bolt out of the way, and load a level directly.
   place(column, row) {
     this.put('bolt_y', 15 * 256); this.put('bolt_step', 0); this.put('bolt_left', 30000);
-    this.put('wine_x', column * 256); this.put('wine_y', row * 256);
-    this.wait(5); this.settle();
+    this.put('speed_y', 0); this.put('wine_x', column * 256); this.put('wine_y', row * 256);
+    this.wait(5);
   }
   restart() { this.tap('START'); this.tap('B'); }
   startLevel(n) {

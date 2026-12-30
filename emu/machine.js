@@ -16,10 +16,10 @@ export const PAD = 0xff00, FRAME = 0x8080;
 export const BUTTONS = ['A', 'B', 'START', 'UP', 'DOWN', 'LEFT', 'RIGHT'];
 
 export const CYCLES = 54;                          // per instruction, as in src/main.spade
-export const FRAME_CYCLES = LINE_CYCLES * LINES;   // about 1650 instructions
+export const FRAME_CYCLES = LINE_CYCLES * LINES;   // about 553 instructions
 
-// The sound is a square wave that changes every note + 1 ticks, and there are 3 ticks per line
-export const noteHz = note => (note ? 21477272 / 4 / LINE_CYCLES * 3 / 2 / (note + 1) : 0);
+// The sound is a square wave that changes every note + 1 ticks, and there are 4 ticks per line
+export const noteHz = note => (note ? 21477272 / 12 / LINE_CYCLES * 4 / 2 / (note + 1) : 0);
 
 export class Machine {
   // idle: address of the program's "wait for the next frame" loop. Reaching it ends the

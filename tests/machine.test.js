@@ -37,7 +37,7 @@ test('writing to the ROM plays a note, and 0 is silence', () => {
   const m = new Machine([6, 7, 3, 7, 7, 6, -(53 * 256), 0]);
   m.step();
   assert.equal(m.note, 53);
-  assert.ok(Math.abs(noteHz(53) - 436.1) < 0.1);
+  assert.ok(Math.abs(noteHz(53) - 581.5) < 0.1);
   m.step();
   assert.equal(m.note, 0);
   assert.equal(noteHz(0), 0);
